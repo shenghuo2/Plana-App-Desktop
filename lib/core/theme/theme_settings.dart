@@ -85,6 +85,8 @@ enum GalleryDragFeel {
 
 enum PageAlignment { center, left }
 
+enum DesktopTopBarStyle { compact, standard }
+
 /// 外观与体验设置(持久化):主题、导航、触感与桌面字号、内容对齐。
 class ThemeSettings {
   const ThemeSettings({
@@ -93,6 +95,7 @@ class ThemeSettings {
     this.haptics = true,
     this.showAssistant = true,
     this.showTools = true,
+    this.topBarStyle = DesktopTopBarStyle.compact,
     this.pageAlignment = PageAlignment.center,
     this.textScale = 1.0,
     this.compactCharCards = false,
@@ -128,6 +131,9 @@ class ThemeSettings {
   /// 桌面工具箱入口在顶部导航和「我的」之间切换，默认放在顶部导航。
   final bool showTools;
 
+  /// 桌面顶部导航栏样式：默认紧凑（隐藏重复的图标与 Plana 标题），也可切回标准版。
+  final DesktopTopBarStyle topBarStyle;
+
   final PageAlignment pageAlignment;
 
   /// 相对于桌面默认字号的用户倍率，叠加在系统文字缩放上。
@@ -154,6 +160,7 @@ class ThemeSettings {
     bool? haptics,
     bool? showAssistant,
     bool? showTools,
+    DesktopTopBarStyle? topBarStyle,
     PageAlignment? pageAlignment,
     double? textScale,
     bool? compactCharCards,
@@ -171,6 +178,7 @@ class ThemeSettings {
     haptics: haptics ?? this.haptics,
     showAssistant: showAssistant ?? this.showAssistant,
     showTools: showTools ?? this.showTools,
+    topBarStyle: topBarStyle ?? this.topBarStyle,
     pageAlignment: pageAlignment ?? this.pageAlignment,
     textScale: textScale == null ? this.textScale : _textScale(textScale),
     compactCharCards: compactCharCards ?? this.compactCharCards,
@@ -193,6 +201,9 @@ class ThemeSettings {
     haptics: j['haptics'] != false,
     showAssistant: j['showAssistant'] != false,
     showTools: j['showTools'] != false,
+    topBarStyle:
+        DesktopTopBarStyle.values.asNameMap()[j['topBarStyle']] ??
+        DesktopTopBarStyle.compact,
     pageAlignment:
         PageAlignment.values.asNameMap()[j['pageAlignment']] ??
         PageAlignment.center,
@@ -215,6 +226,7 @@ class ThemeSettings {
     'haptics': haptics,
     'showAssistant': showAssistant,
     'showTools': showTools,
+    'topBarStyle': topBarStyle.name,
     'pageAlignment': pageAlignment.name,
     'textScale': textScale,
     'compactCharCards': compactCharCards,
@@ -235,6 +247,7 @@ class ThemeSettings {
       other.haptics == haptics &&
       other.showAssistant == showAssistant &&
       other.showTools == showTools &&
+      other.topBarStyle == topBarStyle &&
       other.pageAlignment == pageAlignment &&
       other.textScale == textScale &&
       other.compactCharCards == compactCharCards &&
@@ -253,6 +266,7 @@ class ThemeSettings {
     haptics,
     showAssistant,
     showTools,
+    topBarStyle,
     pageAlignment,
     textScale,
     compactCharCards,
