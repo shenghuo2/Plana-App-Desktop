@@ -229,6 +229,14 @@ void main() {
       expect(find.byType(TokenManagePage), findsOneWidget);
       expect(key('profile-sidebar'), findsOneWidget);
       await section(tester, 'tools');
+      tester.view.physicalSize = const Size(1920, 1000);
+      await tester.pumpAndSettle();
+      final toolsPane = tester.getRect(key('profile-content'));
+      expect(
+        toolsPane.left,
+        closeTo(tester.getRect(key('profile-sidebar')).right + 20, 1),
+      );
+      expect(toolsPane.right, closeTo(1920 - 20, 1));
       final input = find
           .descendant(
             of: find.byType(ToolsPage),

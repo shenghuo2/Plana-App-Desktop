@@ -1,8 +1,9 @@
 part of 'desktop_workspace.dart';
 
 class _DesktopControls extends ConsumerStatefulWidget {
-  const _DesktopControls({required this.collapseButton});
+  const _DesktopControls({required this.collapseButton, this.canvasTabsKey});
   final Widget collapseButton;
+  final GlobalKey<DesktopCanvasTabsState>? canvasTabsKey;
 
   @override
   ConsumerState<_DesktopControls> createState() => _DesktopControlsState();
@@ -60,7 +61,16 @@ class _DesktopControlsState extends ConsumerState<_DesktopControls> {
       color: context.scheme.surfaceContainerLow,
       child: Column(
         children: [
-          DesktopCanvasTabs(trailing: widget.collapseButton),
+          DesktopCanvasTabs(
+            key: widget.canvasTabsKey,
+            trailing: widget.collapseButton,
+          ),
+          Divider(
+            key: const ValueKey('desktop-canvas-bar-divider'),
+            height: 1,
+            thickness: 1,
+            color: context.scheme.outlineVariant.withValues(alpha: .65),
+          ),
           const GenerateTopBar(),
           Expanded(
             child: Scrollbar(
