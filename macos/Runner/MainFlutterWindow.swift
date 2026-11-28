@@ -64,6 +64,120 @@ private enum KeychainChannel {
   }
 }
 
+private final class WindowChromeChannel {
+  static let name = "plana/macos_window_chrome"
+
+  private weak var window: NSWindow?
+  private let channel: FlutterMethodChannel
+  private var observers: [NSObjectProtocol] = []
+  private var fullScreenOverride: Bool?
+
+  init(window: NSWindow, messenger: FlutterBinaryMessenger) {
+    self.window = window
+    self.channel = FlutterMethodChannel(name: Self.name, binaryMessenger: messenger)
+
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      switch call.method {
+      case "getState":
+        self.runOnMain {
+          result(self.currentState())
+        }
+      case "startDrag":
+        self.runOnMain {
+          guard let window = self.window, let event = NSApp.currentEvent,
+                event.type == .leftMouseDown || event.type == .leftMouseDragged else {
+            result(false)
+            return
+          }
+          window.performDrag(with: event)
+          result(true)
+        }
+      case "doubleClickTitlebar":
+        self.runOnMain {
+          guard let window = self.window else {
+            result(false)
+            return
+          }
+          let action = UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick")
+          switch action {
+          case "Minimize":
+            window.miniaturize(nil)
+          case "None":
+            break
+          default:
+            window.performZoom(nil)
+          }
+          result(true)
+        }
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+
+    let center = NotificationCenter.default
+    let notifications: [(Notification.Name, Bool?)] = [
+      (NSWindow.willEnterFullScreenNotification, true),
+      (NSWindow.didEnterFullScreenNotification, nil),
+      (NSWindow.willExitFullScreenNotification, false),
+      (NSWindow.didExitFullScreenNotification, nil),
+    ]
+    for (notificationName, overrideValue) in notifications {
+      let observer = center.addObserver(
+        forName: notificationName,
+        object: window,
+        queue: .main
+      ) { [weak self] _ in
+        guard let self else { return }
+        self.fullScreenOverride = overrideValue
+        self.channel.invokeMethod("stateChanged", arguments: self.currentState())
+      }
+      observers.append(observer)
+    }
+  }
+
+  deinit {
+    let center = NotificationCenter.default
+    for observer in observers {
+      center.removeObserver(observer)
+    }
+  }
+
+  private func runOnMain(_ block: @escaping () -> Void) {
+    if Thread.isMainThread {
+      block()
+    } else {
+      DispatchQueue.main.async(execute: block)
+    }
+  }
+
+  private var isFullScreen: Bool {
+    fullScreenOverride ?? (window?.styleMask.contains(.fullScreen) ?? false)
+  }
+
+  private var trafficLightsWidth: Double {
+    guard let window, !isFullScreen,
+          let zoom = window.standardWindowButton(.zoomButton) else {
+      return 78.0
+    }
+    let maxX = zoom.convert(zoom.bounds, to: nil).maxX
+    if maxX > 0 {
+      return min(max(Double(maxX + 12.0), 68.0), 96.0)
+    }
+    return 78.0
+  }
+
+  private func currentState() -> [String: Any] {
+    [
+      "isFullScreen": isFullScreen,
+      "trafficLightsWidth": trafficLightsWidth,
+    ]
+  }
+}
+
 // The enclosing view receives Finder drops while normal pointer events continue
 // to the Flutter child. Coordinates sent to Dart are physical pixels, matching
 // the existing Windows channel contract (including Retina scaling).
@@ -123,6 +237,8 @@ class PlanaDropView: NSView {
 }
 
 class MainFlutterWindow: NSWindow {
+  private var windowChromeChannel: WindowChromeChannel?
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     let channel = FlutterMethodChannel(
@@ -142,10 +258,24 @@ class MainFlutterWindow: NSWindow {
     self.minSize = NSSize(width: 1000, height: 680)
     self.center()
 
+    // Merge the native macOS titlebar into the Flutter top bar without adding an
+    // empty NSToolbar (which intercepts clicks over the top strip).
+    self.styleMask.insert(.fullSizeContentView)
+    self.titlebarAppearsTransparent = true
+    self.titleVisibility = .hidden
+    if #available(macOS 11.0, *) {
+      self.titlebarSeparatorStyle = .none
+    }
+    self.isMovableByWindowBackground = false
+
     RegisterGeneratedPlugins(registry: flutterViewController)
     // 剪贴板图片读写:Flutter 自带的 Clipboard 只有文本,见 ClipboardChannel.swift。
     ClipboardChannel.register(with: flutterViewController.engine.binaryMessenger)
     KeychainChannel.register(with: flutterViewController.engine.binaryMessenger)
+    self.windowChromeChannel = WindowChromeChannel(
+      window: self,
+      messenger: flutterViewController.engine.binaryMessenger
+    )
     super.awakeFromNib()
   }
 }

@@ -95,6 +95,29 @@ void main() {
     expect(ThemeSettings.fromJson(changed.toJson()), changed);
     expect(settings, isNot(settings.copyWith(showTools: true)));
   });
+
+  test('桌面顶栏样式默认紧凑，非法与缺省 JSON 回退紧凑，支持标准模式持久化', () {
+    expect(const ThemeSettings().topBarStyle, DesktopTopBarStyle.compact);
+    expect(ThemeSettings.fromJson({}).topBarStyle, DesktopTopBarStyle.compact);
+    expect(
+      ThemeSettings.fromJson({'topBarStyle': 'floating'}).topBarStyle,
+      DesktopTopBarStyle.compact,
+    );
+    expect(
+      ThemeSettings.fromJson({'topBarStyle': 42}).topBarStyle,
+      DesktopTopBarStyle.compact,
+    );
+
+    const standard = ThemeSettings(topBarStyle: DesktopTopBarStyle.standard);
+    expect(standard, isNot(const ThemeSettings()));
+    expect(ThemeSettings.fromJson(standard.toJson()), standard);
+    final kept = standard.copyWith(seedKey: 'teal');
+    expect(kept.topBarStyle, DesktopTopBarStyle.standard);
+    expect(
+      kept.copyWith(topBarStyle: DesktopTopBarStyle.compact).topBarStyle,
+      DesktopTopBarStyle.compact,
+    );
+  });
   test('桌面提示词折叠功能默认开启，关闭偏好可以恢复且独立于移动端', () {
     expect(const ThemeSettings().collapsiblePromptCards, isTrue);
     for (final oldSettings in [

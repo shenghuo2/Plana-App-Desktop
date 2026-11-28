@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,6 +19,7 @@ import '../../core/auth/secure_storage.dart'
 import '../../core/auth/token_store.dart';
 import '../../core/net/backend_config.dart';
 import '../../core/platform/desktop.dart';
+import '../../core/platform/macos_window_chrome.dart';
 import '../../core/store/app_stores.dart';
 import '../../core/store/prefs_store.dart';
 import '../../core/theme/app_theme.dart';
@@ -496,121 +498,26 @@ class _AppShellState extends ConsumerState<AppShell>
         Icons.person_outline,
         Icons.handyman_outlined,
       ];
+      final topBarStyle = ref.watch(
+        themeSettingsProvider.select((t) => t.topBarStyle),
+      );
       return Scaffold(
         body: Column(
           children: [
-            Material(
-              color: context.scheme.surfaceContainerLow,
-              child: SizedBox(
-                height: 50,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: Image.asset(
-                          'assets/app_icon.png',
-                          width: 22,
-                          height: 22,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Plana',
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
-                          color: context.scheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          primary: false,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (final tab in tabs)
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 4),
-                                  child: Material(
-                                    color: index == tab
-                                        ? context.scheme.surfaceContainerHigh
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(8),
-                                    clipBehavior: Clip.antiAlias,
-                                    child: InkWell(
-                                      key: ValueKey('desktop-nav-$tab'),
-                                      borderRadius: BorderRadius.circular(8),
-                                      onTap: () {
-                                        if (tab == kTabGallery) {
-                                          openDesktopGallery(ref);
-                                        } else {
-                                          ref
-                                              .read(shellIndexProvider.notifier)
-                                              .select(tab);
-                                        }
-                                        if (tab == kTabCreate) _onEnterCreate();
-                                      },
-                                      child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          minHeight: 40,
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 4,
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                icons[tab],
-                                                size: 16,
-                                                color: index == tab
-                                                    ? context.scheme.primary
-                                                    : context
-                                                          .scheme
-                                                          .onSurfaceVariant,
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Text(
-                                                labels[tab],
-                                                maxLines: 1,
-                                                softWrap: false,
-                                                style: TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: index == tab
-                                                      ? FontWeight.w600
-                                                      : FontWeight.w500,
-                                                  color: index == tab
-                                                      ? context.scheme.onSurface
-                                                      : context
-                                                            .scheme
-                                                            .onSurfaceVariant,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const DesktopTaskStatusButton(),
-                      const DesktopVersionButton(),
-                    ],
-                  ),
-                ),
-              ),
+            _DesktopTopBar(
+              tabs: tabs,
+              selectedTab: index,
+              labels: labels,
+              icons: icons,
+              style: topBarStyle,
+              onSelectTab: (tab) {
+                if (tab == kTabGallery) {
+                  openDesktopGallery(ref);
+                } else {
+                  ref.read(shellIndexProvider.notifier).select(tab);
+                }
+                if (tab == kTabCreate) _onEnterCreate();
+              },
             ),
             const Divider(height: 1),
             if (ref.watch(secureStorageProvider)
@@ -800,6 +707,171 @@ class _MacOsKeychainAuthBannerState
           ),
         );
       },
+    );
+  }
+}
+
+class _DesktopTopBar extends ConsumerWidget {
+  const _DesktopTopBar({
+    required this.tabs,
+    required this.selectedTab,
+    required this.labels,
+    required this.icons,
+    required this.style,
+    required this.onSelectTab,
+  });
+
+  final List<int> tabs;
+  final int selectedTab;
+  final List<String> labels;
+  final List<IconData> icons;
+  final DesktopTopBarStyle style;
+  final ValueChanged<int> onSelectTab;
+
+  Widget _wrapMacOsDrag({required bool isMacOs, required Widget child}) =>
+      isMacOs ? MacOsWindowDragArea(child: child) : child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isMacOs = defaultTargetPlatform == TargetPlatform.macOS;
+    final chrome = isMacOs ? ref.watch(macOsWindowChromeProvider) : null;
+    final compact = style == DesktopTopBarStyle.compact;
+    final barHeight = compact ? 44.0 : 50.0;
+    final leftInset = isMacOs ? chrome!.leadingInset : 12.0;
+
+    return Material(
+      key: const ValueKey('desktop-top-bar'),
+      color: context.scheme.surfaceContainerLow,
+      child: SizedBox(
+        height: barHeight,
+        child: Row(
+          children: [
+            _wrapMacOsDrag(
+              isMacOs: isMacOs,
+              child: SizedBox(width: leftInset, height: barHeight),
+            ),
+            if (!compact)
+              _wrapMacOsDrag(
+                isMacOs: isMacOs,
+                child: SizedBox(
+                  height: barHeight,
+                  child: Row(
+                    key: const ValueKey('desktop-top-bar-brand'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: Image.asset(
+                          'assets/app_icon.png',
+                          width: 22,
+                          height: 22,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Plana',
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                          color: context.scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                    ],
+                  ),
+                ),
+              ),
+            Expanded(
+              child: SizedBox(
+                height: barHeight,
+                child: Stack(
+                  alignment: Alignment.centerLeft,
+                  children: [
+                    if (isMacOs)
+                      const Positioned.fill(
+                        child: MacOsWindowDragArea(
+                          key: ValueKey('macos-window-drag-area'),
+                        ),
+                      ),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      primary: false,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final tab in tabs)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: Material(
+                                color: selectedTab == tab
+                                    ? context.scheme.surfaceContainerHigh
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(8),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  key: ValueKey('desktop-nav-$tab'),
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () => onSelectTab(tab),
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minHeight: 40,
+                                    ),
+                                    child: Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: compact ? 11 : 12,
+                                        vertical: compact ? 2 : 4,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            icons[tab],
+                                            size: 16,
+                                            color: selectedTab == tab
+                                                ? context.scheme.primary
+                                                : context
+                                                      .scheme
+                                                      .onSurfaceVariant,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            labels[tab],
+                                            maxLines: 1,
+                                            softWrap: false,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: selectedTab == tab
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w500,
+                                              color: selectedTab == tab
+                                                  ? context.scheme.onSurface
+                                                  : context
+                                                        .scheme
+                                                        .onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const DesktopTaskStatusButton(),
+            const DesktopVersionButton(),
+            const SizedBox(width: 12),
+          ],
+        ),
+      ),
     );
   }
 }

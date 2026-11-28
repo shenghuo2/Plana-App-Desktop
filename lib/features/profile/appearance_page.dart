@@ -179,6 +179,38 @@ class AppearancePage extends ConsumerWidget {
           SettingsLabel(desktop ? '导航栏' : '底部导航'),
           SettingsCard(
             children: [
+              if (desktop)
+                LayoutBuilder(
+                  builder: (context, bounds) {
+                    final choices = SegmentedButton<DesktopTopBarStyle>(
+                      key: const ValueKey('appearance-topbar-style'),
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                          value: DesktopTopBarStyle.compact,
+                          label: Text('紧凑'),
+                        ),
+                        ButtonSegment(
+                          value: DesktopTopBarStyle.standard,
+                          label: Text('标准'),
+                        ),
+                      ],
+                      selected: {ts.topBarStyle},
+                      onSelectionChanged: (s) => notifier.patch(
+                        (x) => x.copyWith(topBarStyle: s.single),
+                      ),
+                    );
+                    return _AppearanceRow(
+                      icon: Icons.web_asset_outlined,
+                      title: '顶栏样式',
+                      subtitle: '紧凑模式隐藏 Plana 标题更省空间，标准模式保留应用标识',
+                      control: choices,
+                      controlBelow:
+                          bounds.maxWidth <
+                          440 * MediaQuery.textScalerOf(context).scale(14) / 14,
+                    );
+                  },
+                ),
               _SwitchRow(
                 icon: Icons.auto_awesome,
                 title: l10nNow.showAssistant,
