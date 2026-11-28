@@ -1,20 +1,22 @@
+import 'dart:io';
+
 import '../display_names.dart';
 import '../../../l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/net/remote_image.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/platform/desktop.dart';
 import '../../../core/theme/theme_settings.dart';
 import '../../../core/util/nai_tokenizer.dart';
 import '../../editor/editor_page.dart';
-import '../../editor/editor_models.dart' show outputOf, draftOf, pickEditorText;
+import '../../editor/editor_models.dart' show pickEditorText;
 import 'collapsed_prompt_preview.dart';
 import '../../editor/editor_state.dart' show editorSessionsProvider;
-import '../../inspiration/widgets/char_pick_sheet.dart';
+import '../../inspiration/character_library_cover.dart';
 import '../../inspiration/widgets/tag_card.dart' show TagCardPreview;
-import '../../inspiration/tag_models.dart'
-    show appendTagPromptsFolded, TagCategory, tagCategoryDef;
+import '../../inspiration/tag_models.dart' show TagCategory, tagCategoryDef;
 import '../canvas_state.dart';
 import '../char_position.dart';
 import '../generate_state.dart';
@@ -25,6 +27,7 @@ import 'section_card.dart';
 import 'desktop_prompt_card.dart';
 import 'prompt_token_counts.dart';
 import 'prompt_card.dart' show negativePreview;
+import 'reference_image_preview.dart';
 
 /// 角色面板(定稿版):每个角色一张内嵌圆角小卡。
 /// 行 1:电源开关 · 名称(点名字改名,+状态说明)· 站位徽章 · 删除
@@ -42,9 +45,9 @@ class CharacterCard extends ConsumerWidget {
     final chars = state.characters;
     final cap = maxCharactersOf(state.params.model);
     final canAdd = chars.length < cap;
-    final actionSize =
-        !ref.watch(desktopModeProvider) &&
-            MediaQuery.sizeOf(context).width < 350
+    final desktop = ref.watch(desktopModeProvider);
+    final canvasId = ref.watch(canvasWorkspaceProvider).activeId;
+    final actionSize = !desktop && MediaQuery.sizeOf(context).width < 350
         ? 32.0
         : 36.0;
     // 读数按**启用**数算:上限管的是进载荷的那几个,停用的不占额度。切模型时
@@ -54,12 +57,45 @@ class CharacterCard extends ConsumerWidget {
 
     return SectionCard(
       icon: Icons.group_outlined,
-      title: ref.watch(desktopModeProvider)
-          ? context.l10n.characterPrompts
-          : context.l10n.characters,
+      title: desktop ? context.l10n.characterPrompts : context.l10n.characters,
       reorderIndex: reorderIndex,
       badge: CountBadge('$active / $cap', error: active > cap),
       actions: [
+        if (desktop && chars.length == 1)
+          PromptFullscreenButton(
+            key: const ValueKey('character-fullscreen'),
+            charId: chars.single.id,
+          )
+        else if (desktop && chars.length > 1)
+          PopupMenuButton<String>(
+            key: const ValueKey('character-fullscreen'),
+            tooltip: context.l10n.desktopOpenFullScreenPromptEditor,
+            padding: EdgeInsets.zero,
+            icon: const Icon(Icons.open_in_full, size: 16),
+            style: IconButton.styleFrom(
+              fixedSize: const Size(26, 32),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            itemBuilder: (_) => [
+              for (final (i, c) in chars.indexed)
+                PopupMenuItem(
+                  value: c.id,
+                  child: Text(
+                    '${i + 1}. ${characterDisplayName(context.l10n, c.name)}',
+                  ),
+                ),
+            ],
+            onSelected: (id) {
+              if (ref.read(canvasWorkspaceProvider).activeId == canvasId &&
+                  ref
+                      .read(generateProvider)
+                      .characters
+                      .any((c) => c.id == id)) {
+                showDesktopPromptEditor(context, ref, charId: id);
+              }
+            },
+          ),
         if (chars.isNotEmpty)
           RoundIconBtn(
             Icons.delete_sweep_outlined,
@@ -68,13 +104,6 @@ class CharacterCard extends ConsumerWidget {
             color: scheme.onSurfaceVariant,
             onTap: () => _confirmClear(context, notifier),
           ),
-        RoundIconBtn(
-          Icons.grid_view,
-          size: actionSize,
-          tooltip: context.l10n.characterLibrary,
-          color: canAdd ? scheme.onSurfaceVariant : scheme.outline,
-          onTap: canAdd ? () => _addFromLibrary(context, ref) : null,
-        ),
         RoundIconBtn(
           Icons.add,
           size: actionSize,
@@ -112,52 +141,6 @@ class CharacterCard extends ConsumerWidget {
               ],
             ),
     );
-  }
-
-  Future<void> _addFromLibrary(BuildContext context, WidgetRef ref) async {
-    final canvasId = ref.read(canvasWorkspaceProvider).activeId;
-    final s = ref.read(generateProvider);
-    final room = maxCharactersOf(s.params.model) - s.characters.length;
-    if (room <= 0) return;
-    final canvases = ref.read(canvasWorkspaceProvider.notifier);
-    final gen = ref.read(generateProvider.notifier);
-    final picked = await showCharPickSheet(context, max: room);
-    if (picked == null || picked.isEmpty || !context.mounted) return;
-    canvases.updatePrompts(canvasId, (p) {
-      final chars = [...p.characters];
-      final model = p.sampling?.model ?? s.params.model;
-      for (final pick in picked) {
-        if (chars.length >= maxCharactersOf(model)) break;
-        final draft = appendTagPromptsFolded(
-          positiveDraft: '',
-          negativeDraft: '',
-          entries: [pick.entry],
-        );
-        final positive = outputOf(draft.positiveDraft),
-            negative = outputOf(draft.negativeDraft);
-        chars.add(
-          CharacterPrompt(
-            id: gen.allocateItemId(),
-            name: pick.entry.name,
-            source: pick.entry.id,
-            positive: positive,
-            negative: negative,
-            positiveRaw: draftOf(draft.positiveDraft, positive),
-            negativeRaw: draftOf(draft.negativeDraft, negative),
-            foldLinks: draft.links,
-            position: nextSpawnPosition(
-              chars.map((c) => c.position),
-              freeform: isNai5Model(model),
-            ),
-            avatar: pick.preview,
-          ),
-        );
-      }
-      return p.copyWith(characters: chars);
-    });
-    if (ref.read(canvasWorkspaceProvider).activeId == canvasId) {
-      gen.openPanel(Panel.characters);
-    }
   }
 
   Future<void> _confirmClear(
@@ -208,6 +191,33 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
   void _toggleCard() =>
       ref.read(canvasWorkspaceProvider.notifier).togglePromptCard(_cardKey);
   final _editorHeaderKey = GlobalKey();
+  bool _avatarPreviewOpen = false;
+
+  String? get _avatar {
+    if (char.avatar?.isNotEmpty == true) return char.avatar;
+    if (char.source == null && char.foldLinks.isEmpty) return null;
+    return ref.watch(characterLibraryCoverProvider(char)).value;
+  }
+
+  Future<void> _previewAvatar(String avatar) async {
+    if (_avatarPreviewOpen) return;
+    _avatarPreviewOpen = true;
+    try {
+      await showImageProviderPreview(
+        context,
+        image: avatar.startsWith('http')
+            ? RemoteImageProvider(
+                avatar,
+                version: RemoteImageStore.versionOf(avatar),
+              )
+            : FileImage(File(avatar)),
+        title: char.name,
+        errorMessage: '这张角色图片暂时无法读取',
+      );
+    } finally {
+      _avatarPreviewOpen = false;
+    }
+  }
 
   /// 点名字改名。留空 = 回到默认的「角色 N」,N 按当前行序算,与新增时同一口径
   /// (名字本就不是稳定句柄,认人靠 id)。
@@ -251,60 +261,6 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
     notifier.updateCharacter(
       char.id,
       name: trimmed.isEmpty ? fallback : trimmed,
-    );
-  }
-
-  Future<void> _pickFromLibrary(BuildContext context, WidgetRef ref) async {
-    final canvasId = ref.read(canvasWorkspaceProvider).activeId;
-    final canvases = ref.read(canvasWorkspaceProvider.notifier);
-    final picked = await showCharPickSheet(context);
-    if (picked == null || picked.isEmpty || !context.mounted) return;
-    final chosen = picked.first;
-    final current = ref
-        .read(canvasWorkspaceProvider)
-        .find(canvasId)
-        ?.prompts
-        .characters
-        .where((c) => c.id == char.id)
-        .firstOrNull;
-    if (current == null) return;
-    if (current.avatar == null &&
-        (current.positive.isNotEmpty || current.negative.isNotEmpty)) {
-      final ok = await confirmDialog(
-        context,
-        title: '替换「${current.name}」？',
-        message: '提示词将换成「${chosen.entry.name}」的。',
-        confirmLabel: '替换',
-      );
-      if (!ok || !context.mounted) return;
-    }
-    final draft = appendTagPromptsFolded(
-      positiveDraft: '',
-      negativeDraft: '',
-      entries: [chosen.entry],
-    );
-    final positive = outputOf(draft.positiveDraft),
-        negative = outputOf(draft.negativeDraft);
-    canvases.updatePrompts(
-      canvasId,
-      (p) => p.copyWith(
-        characters: [
-          for (final c in p.characters)
-            if (c.id == char.id)
-              c.copyWith(
-                name: chosen.entry.name,
-                positive: positive,
-                negative: negative,
-                positiveRaw: draftOf(draft.positiveDraft, positive),
-                negativeRaw: draftOf(draft.negativeDraft, negative),
-                foldLinks: draft.links,
-                avatar: chosen.preview,
-                source: chosen.entry.id,
-              )
-            else
-              c,
-        ],
-      ),
     );
   }
 
@@ -419,6 +375,11 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
                           ),
                           const SizedBox(width: 8),
                           PromptTokenCounts(
+                            limit: ref.watch(
+                              generateProvider.select(
+                                (s) => tokenLimitOf(s.params.model),
+                              ),
+                            ),
                             positive: totalPromptTokens(
                               ref.watch(naiTokenizerProvider).value,
                               main: char.positive,
@@ -508,29 +469,18 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
         ? 0.0
         : 4 + textWidth('已禁用', context.texts.labelSmall!);
     // Avatar, toggle, name padding, separation and trailing controls.
-    final leadingWidth = 30 + 5 + 34 + 5 + 38 + 8 + nameWidth + statusWidth;
+    final leadingWidth = 34 + 5 + 38 + 8 + nameWidth + statusWidth;
     final actionsWidth =
         26 + (collapsible ? 36 : 0) + 16 + 15 + 5 + positionWidth + 2 + 30 + 18;
     final requiredWidth = leadingWidth + 8 + actionsWidth;
+    final avatar = _avatar;
     final leading = Row(
       children: [
-        SizedBox(
-          width: 30,
-          height: 34,
-          child: IconButton(
-            key: ValueKey('character-library-${char.id}'),
-            padding: EdgeInsets.zero,
-            tooltip: '从角色库选择',
-            icon: const Icon(Icons.grid_view, size: 20),
-            onPressed: () => _pickFromLibrary(context, ref),
-          ),
-        ),
-        const SizedBox(width: 5),
         Tooltip(
-          message: '从角色库选择',
+          message: avatar == null ? '' : context.l10n.desktopImagePreview,
           child: InkWell(
             key: ValueKey('character-avatar-${char.id}'),
-            onTap: () => _pickFromLibrary(context, ref),
+            onTap: avatar == null ? null : () => _previewAvatar(avatar),
             borderRadius: BorderRadius.circular(8),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
@@ -538,7 +488,7 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
                 width: 34,
                 height: 34,
                 child: TagCardPreview(
-                  url: char.avatar,
+                  url: avatar,
                   name: char.name,
                   decodeWidth: 34,
                 ),
@@ -781,6 +731,7 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
     final compact = ref.watch(
       themeSettingsProvider.select((t) => t.compactCharCards),
     );
+    final avatar = compact ? null : _avatar;
     final tokenizer = ref.watch(naiTokenizerProvider).value;
     final hasNeg = char.negative.trim().isNotEmpty;
     final positionLabel = autoPos
@@ -960,10 +911,13 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _Avatar(
-                      url: char.avatar,
+                      key: ValueKey('character-avatar-${char.id}'),
+                      url: avatar,
                       name: characterDisplayName(context.l10n, char.name),
                       enabled: enabled,
-                      onTap: () => _pickFromLibrary(context, ref),
+                      onTap: avatar == null
+                          ? null
+                          : () => _previewAvatar(avatar),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -1086,9 +1040,10 @@ const _greyscale = ColorFilter.matrix(<double>[
 ]);
 
 /// 竖向头像:固定使用角色库的 832:1216 比例,不随提示词高度拉伸。
-/// 点它从灵感角色库挑人。
+/// 有图时，轻点查看原图。
 class _Avatar extends StatelessWidget {
   const _Avatar({
+    super.key,
     required this.url,
     required this.name,
     required this.enabled,
@@ -1098,7 +1053,7 @@ class _Avatar extends StatelessWidget {
   final String? url;
   final String name;
   final bool enabled;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   static const width = 72.0;
 
@@ -1109,7 +1064,7 @@ class _Avatar extends StatelessWidget {
       color: scheme.surfaceContainerHighest,
       child: Center(
         child: Icon(
-          Icons.person_search_outlined,
+          Icons.person_outline,
           size: 24,
           color: scheme.onSurfaceVariant,
         ),
@@ -1134,9 +1089,7 @@ class _Avatar extends StatelessWidget {
       );
     }
     return Tooltip(
-      message: url == null
-          ? context.l10n.pickFromCharLibrary
-          : context.l10n.swapCharacter,
+      message: url == null ? '' : context.l10n.desktopImagePreview,
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,

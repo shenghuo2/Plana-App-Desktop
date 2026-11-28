@@ -75,7 +75,9 @@ class _HistorySheet extends ConsumerWidget {
               padding: const EdgeInsets.all(24),
               child: Column(
                 children: [
-                  Text(l10nNow.desktopCouldNotLoadCanvasHistoryTheOriginalHistory),
+                  Text(
+                    l10nNow.desktopCouldNotLoadCanvasHistoryTheOriginalHistory,
+                  ),
                   TextButton(
                     onPressed: () =>
                         ref.invalidate(canvasHistoryProvider(canvasId)),
@@ -161,7 +163,11 @@ class _HistorySheet extends ConsumerWidget {
       final canvases = ref.read(canvasWorkspaceProvider.notifier);
       if (action == 'copy') {
         canvases.createFrom(prompts, from: canvas.name);
-        hintSnack(context, l10nNow.duplicatedAsNewCanvas, icon: Icons.copy_outlined);
+        hintSnack(
+          context,
+          l10nNow.duplicatedAsNewCanvas,
+          icon: Icons.copy_outlined,
+        );
       } else {
         final before = canvases.replace(canvas.id, prompts);
         if (before == null) return;
@@ -176,7 +182,12 @@ class _HistorySheet extends ConsumerWidget {
       }
       Navigator.of(context).pop(true);
     } catch (_) {
-      if (context.mounted) hintSnack(context, l10nNow.desktopCouldNotLoadTheHistoryOrReferencesThe);
+      if (context.mounted) {
+        hintSnack(
+          context,
+          l10nNow.desktopCouldNotLoadTheHistoryOrReferencesThe,
+        );
+      }
     }
   }
 }
@@ -338,7 +349,11 @@ String historyChanges(CanvasHistoryEntry before, CanvasHistoryEntry after) {
   }
 
   count('Vibe', before.countOf('vibes'), after.countOf('vibes'));
-  count('角色参考', before.countOf('charRefs'), after.countOf('charRefs'));
+  count(
+    l10nNow.preciseReference,
+    before.countOf('charRefs'),
+    after.countOf('charRefs'),
+  );
   count(
     '风格参考',
     before.countOf('kreaStyleRefs'),

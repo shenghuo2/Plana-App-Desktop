@@ -23,16 +23,18 @@ String samplingSpaceOf(String model) =>
     modalTierKeyOf(model) ?? (isNai5Model(model) ? 'nai5' : 'nai4');
 
 /// 推荐参数记下时的模型(展示名)。
-String recipeModelName(StyleRecipe r) => artistModelName(r.model);
+String recipeModelName(StyleRecipe r) => r.model == 'v5-full-medium'
+    ? nai5FullMediumLabel
+    : artistModelName(r.model);
 
 /// 这份推荐参数能不能套到 [model] 上。记下时的模型这边不认识(网页端后来才有
 /// 的之类)一律算对不上:不知道它那套采样器 / 调度名在这边是什么意思,当成
 /// NAI 4 / 4.5 套上去,出图就报错。
 bool recipeFits(StyleRecipe r, String model) {
   final from = recipeModelName(r);
-  final known = GenProvider.values.any(
-    (p) => modelsOf(p, nai5: true).contains(from),
-  );
+  final known =
+      from == nai5FullMediumLabel ||
+      GenProvider.values.any((p) => modelsOf(p, nai5: true).contains(from));
   return known && samplingSpaceOf(from) == samplingSpaceOf(model);
 }
 

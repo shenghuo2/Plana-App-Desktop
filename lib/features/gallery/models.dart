@@ -97,6 +97,8 @@ class ResultImage {
   final String? inpaintFrom;
   final bool inpaintHistoryCleared;
   final bool favorite;
+  final bool saved;
+  bool get fromTemporaryGallery => id.startsWith('temp_');
 
   /// 旧索引没有 inpaintFrom，仍可根据标记懒读已保存的重绘快照。
   bool get hasInpaintComparison =>
@@ -104,9 +106,6 @@ class ResultImage {
       (input?.inpaint != null ||
           (badge == ResultBadge.inpaint && hasInput) ||
           inpaintFrom != null);
-
-  /// 存进过手机相册(任一保存入口成功过一次)。只是提示,不拦再存。
-  final bool saved;
 
   /// 生成时刻(ms epoch)。0 = 未知(升级前的老索引由文件 mtime 回填,
   /// 回填也失败才会留 0,展开页归入「更早」段)。
@@ -189,7 +188,30 @@ class ResultImage {
     saved: saved,
   );
 
-  ResultImage withFavorite(bool value) => ResultImage(
+  ResultImage withFavorite(bool value) => _withFlags(favorite: value);
+  ResultImage markSaved() => withSaved(true);
+  ResultImage withSaved(bool value) =>
+      value == saved ? this : _withFlags(saved: value);
+  ResultImage withContent(Uint8List data, GenerateState? snapshot) =>
+      ResultImage(
+        id: id,
+        width: width,
+        height: height,
+        seed: seed,
+        badge: badge,
+        createdAt: createdAt,
+        batchIndex: batchIndex,
+        inpaintFrom: inpaintFrom,
+        inpaintHistoryCleared: inpaintHistoryCleared,
+        favorite: favorite,
+        saved: saved,
+        hasInput: hasInput,
+        operation: operation,
+        bytes: data,
+        input: snapshot,
+      );
+
+  ResultImage _withFlags({bool? favorite, bool? saved}) => ResultImage(
     id: id,
     width: width,
     height: height,
@@ -202,8 +224,8 @@ class ResultImage {
     hasInput: hasInput,
     inpaintFrom: inpaintFrom,
     inpaintHistoryCleared: inpaintHistoryCleared,
-    favorite: value,
-    saved: saved,
+    favorite: favorite ?? this.favorite,
+    saved: saved ?? this.saved,
     operation: operation,
   );
 

@@ -225,7 +225,10 @@ class _AlbumNameDialogState extends ConsumerState<_AlbumNameDialog> {
       autofocus: true,
       maxLength: 40,
       enabled: !_busy,
-      decoration: InputDecoration(labelText: l10nNow.desktopGalleryName, errorText: _error),
+      decoration: InputDecoration(
+        labelText: l10nNow.desktopGalleryName,
+        errorText: _error,
+      ),
       onSubmitted: (_) => _save(),
     ),
     actions: [
@@ -261,6 +264,8 @@ class AlbumCoverImage extends ConsumerWidget {
           child: Icon(
             albumId == favoritesId
                 ? Icons.favorite_border
+                : albumId == savedGalleryId
+                ? Icons.download_done
                 : Icons.delete_outline,
             size: 48,
             color: context.scheme.primary,
@@ -656,7 +661,9 @@ class _AlbumLibraryState extends ConsumerState<_AlbumLibrary> {
                                         ),
                                         PopupMenuItem(
                                           value: 'delete',
-                                          child: Text(l10nNow.desktopDeleteGallery),
+                                          child: Text(
+                                            l10nNow.desktopDeleteGallery,
+                                          ),
                                         ),
                                       ],
                                     ],
@@ -695,7 +702,8 @@ class _AlbumLibraryState extends ConsumerState<_AlbumLibrary> {
                         onChanged: (v) =>
                             setState(() => _alsoSave = v ?? false),
                       ),
-                    if (editing && !widget.saveOnly) Text(l10nNow.desktopFinishEditingToSwitchGalleries),
+                    if (editing && !widget.saveOnly)
+                      Text(l10nNow.desktopFinishEditingToSwitchGalleries),
                     SizedBox(
                       width: double.infinity,
                       height: 48,

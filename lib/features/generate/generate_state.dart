@@ -259,7 +259,7 @@ class GenerateNotifier extends Notifier<GenerateState> {
     if (base.isNotEmpty) openPanel(Panel.characters);
   }
 
-  /// 灵感页「加入角色」/ 角色卡头「角色库」:带名追加(名字取自角色条目,
+  /// 灵感页「加入角色」会带名追加(名字取自角色条目,
   /// 头像取条目预览,[source] 是条目 id),尊重张数上限(按模型取,见
   /// maxCharactersOf),超出静默截断(对齐 web availableSlots 语义)。返回实际加入条数。
   int addNamedCharactersFrom(

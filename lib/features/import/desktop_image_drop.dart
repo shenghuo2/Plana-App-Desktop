@@ -159,15 +159,17 @@ class DesktopImportRegion extends ConsumerWidget {
     label: l10nNow.importImage,
     acceptInternal: acceptInternal,
     // 剪贴板里复制来的图,和从外面拖进来的是同一件事 —— 落点也同一套。
-    acceptPaste: true,    // 上游 windows.45 的 pasteFallback 标记在本 fork 用不上:落点由
+    acceptPaste: true, // 上游 windows.45 的 pasteFallback 标记在本 fork 用不上:落点由
     // DesktopImageDropHost 按光标命中决定,最外层这块天然就是兜底。
     accept: (payload) => !canvas || payload.source != 'canvas',
     onDrop: (images, payload) async {
-      final result = ref
-          .read(galleryProvider)
-          .results
-          .where((r) => r.id == payload.imageId)
-          .firstOrNull;
+      final result =
+          ref
+              .read(galleryProvider)
+              .results
+              .where((r) => r.id == payload.imageId)
+              .firstOrNull ??
+          ref.read(appStoresProvider).temporaryGallery.find(payload.imageId);
       if (result != null) {
         await openResultImport(context, ref, result);
       } else {

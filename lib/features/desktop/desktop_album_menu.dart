@@ -27,7 +27,7 @@ class DesktopAlbumMenuController {
     String? albumId,
     Offset position,
   ) async {
-    if (_busy || albumId == favoritesId) return;
+    if (_busy || albumId == favoritesId || albumId == savedGalleryId) return;
     if (albumId == trashId) {
       await showGalleryTrashMenu(context, position);
       return;
@@ -119,7 +119,10 @@ class DesktopAlbumMenuController {
         .jobs
         .any((job) => albumId == null || job.galleryTarget.albumId == albumId);
     if (hasGeneration()) {
-      hintSnack(context, l10nNow.desktopWaitForGenerationToFinishBeforeDeletingThis);
+      hintSnack(
+        context,
+        l10nNow.desktopWaitForGenerationToFinishBeforeDeletingThis,
+      );
       return;
     }
     if (albumId == null) {
@@ -139,7 +142,10 @@ class DesktopAlbumMenuController {
       );
       if (!confirmed || !context.mounted) return;
       if (hasGeneration()) {
-        hintSnack(context, l10nNow.desktopImagesWereKeptBecauseGenerationIsStillRunning);
+        hintSnack(
+          context,
+          l10nNow.desktopImagesWereKeptBecauseGenerationIsStillRunning,
+        );
         return;
       }
       final deleted = await container

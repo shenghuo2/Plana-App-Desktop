@@ -1,3 +1,4 @@
+import '../onboarding/desktop_guide_entry.dart';
 import '../../core/net/nai_status.dart';
 
 import '../../core/net/bot_socket.dart';
@@ -470,7 +471,12 @@ class _AppShellState extends ConsumerState<AppShell>
       // Keep visited panes mounted so the tool navigator can move between the
       // navigation and settings in the same frame, including its detail routes.
       final pages = [
-        const DesktopWorkspace(),
+        Column(
+          children: [
+            DesktopGuideEntry(active: index == kTabCreate),
+            const Expanded(child: DesktopWorkspace()),
+          ],
+        ),
         const DesktopGalleryPage(),
         const AssistantPage(),
         const InspirationPage(),
@@ -535,7 +541,10 @@ class _AppShellState extends ConsumerState<AppShell>
                             enabled: index == i,
                             child: ExcludeFocus(
                               excluding: index != i,
-                              child: pages[i],
+                              // Keep a tab's overlay portals in the same
+                              // accessibility subtree as their anchors when
+                              // the IndexedStack hides and restores the tab.
+                              child: Overlay.wrap(child: pages[i]),
                             ),
                           )
                         : const SizedBox.shrink(),

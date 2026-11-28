@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -195,7 +196,15 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(counts().negative, isNull);
-      expect(find.text('—'), findsOneWidget);
+      final usage = find.text('$positive / ${tokenLimitOf('NAI 5.0 Full')}');
+      expect(usage, findsOneWidget);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      await mouse.moveTo(tester.getCenter(usage));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('正向 $positive · Medium 使用固定负面'), findsOneWidget);
+      await mouse.removePointer();
       expect(c.read(generateProvider).characters.single.negative, 'red hair');
       gen.applyParams(
         c.read(generateProvider).params.copyWith(model: 'NAI 5.0 Full'),
@@ -208,7 +217,7 @@ void main() {
   );
 
   testWidgets(
-    'section positive and negative counts remain visible when collapsed',
+    'collapsed sections keep the local breakdown available on their usage count',
     (tester) async {
       c
           .read(generateProvider.notifier)
@@ -346,9 +355,7 @@ void main() {
     (tester) async {
       c
           .read(generateProvider.notifier)
-          .applyParams(
-            const GenParams(model: 'NAI 5.0 Full Medium'),
-          );
+          .applyParams(const GenParams(model: 'NAI 5.0 Full Medium'));
       var opened = false;
       await mount(
         tester,

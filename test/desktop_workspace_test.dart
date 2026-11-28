@@ -6,6 +6,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
+import 'package:image/image.dart' as img;
+import 'package:plana_app/core/util/png_meta.dart';
+import 'package:plana_app/features/import/import_panel.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +21,7 @@ import 'package:plana_app/core/theme/theme_settings.dart';
 import 'package:plana_app/features/desktop/desktop_tools_page.dart';
 import 'package:plana_app/features/tools/tools_page.dart';
 import 'package:plana_app/features/desktop/desktop_library_state.dart';
+import 'package:plana_app/features/editor/prompt_studio.dart';
 import 'package:plana_app/features/editor/widgets/chip_flow_view.dart';
 import 'package:plana_app/features/assistant/agent_model.dart';
 import 'package:plana_app/features/assistant/assistant_state.dart';
@@ -380,7 +385,8 @@ void main() {
           final controls = key('desktop-controls');
           for (final tooltip in [
             '添加分区',
-            '灵感库',
+            '切换预设',
+            '编辑器设置',
             sections ? '清空提示词和分区' : '清空正向提示词',
           ]) {
             expect(
@@ -400,10 +406,10 @@ void main() {
           } else {
             await tester.tap(key('prompt-fullscreen-main'));
             await tester.pumpAndSettle();
-            expect(find.byType(Dialog), findsOneWidget);
-            await tester.tapAt(const Offset(8, 8));
+            expect(find.byType(PromptStudio), findsOneWidget);
+            await tester.tap(key('studio-back'));
             await tester.pumpAndSettle();
-            expect(find.byType(Dialog), findsNothing);
+            expect(find.byType(PromptStudio), findsNothing);
           }
           expect(c.read(generateProvider).prompt, 'solo');
           expect(tester.takeException(), isNull);
@@ -1029,6 +1035,134 @@ void main() {
       TargetPlatform.windows,
       TargetPlatform.macOS,
     }),
+  );
+
+  testWidgets(
+    'overwriting image prompts and roles leaves mouse clicks and sidebar scrolling independent',
+    (tester) async {
+      final gen = c.read(generateProvider.notifier);
+      gen.setPrompts(positive: 'original, old, tags');
+      gen.addCharacter();
+      final prompt = List.generate(
+        38,
+        (i) => '1.2::sunlight $i::, ocean $i',
+      ).join(', ');
+      final image = await tester.runAsync(
+        () => writeImageMetadataPng(
+          Uint8List.fromList(img.encodePng(img.Image(width: 4, height: 4))),
+          source: 'NovelAI Diffusion V4.5 4BDE2A90',
+          comment: {
+            'prompt': prompt,
+            'uc': 'rain',
+            'v4_prompt': {
+              'caption': {
+                'char_captions': [
+                  {'char_caption': 'silver hair'},
+                  {'char_caption': 'green eyes'},
+                ],
+              },
+            },
+          },
+        ),
+      );
+      await mount(tester, const Size(1440, 900));
+      EditableTextState editor() => tester.state<EditableTextState>(
+        find.descendant(
+          of: key('desktop-prompt-text'),
+          matching: find.byType(EditableText),
+        ),
+      );
+      final initial = editor();
+      initial.widget.focusNode.requestFocus();
+      initial.widget.controller.selection = const TextSelection(
+        baseOffset: 0,
+        extentOffset: 13,
+      );
+      await tester.pumpAndSettle();
+      unawaited(
+        Navigator.of(initial.context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ImportImagePanel(
+              bytes: image!,
+              fileName: 'test.png',
+              displayName: 'test',
+            ),
+          ),
+        ),
+      );
+      await pumpUntil(tester, () => find.text('词 + 角色').evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('词 + 角色'), kind: ui.PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      final mode = find.descendant(
+        of: key('image-prompt-import-mode'),
+        matching: find.text('完全覆盖'),
+      );
+      await tester.ensureVisible(mode);
+      await tester.tap(mode, kind: ui.PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        key('desktop-import-confirm'),
+        kind: ui.PointerDeviceKind.mouse,
+      );
+      await pumpUntil(
+        tester,
+        () => find.byType(ImportImagePanel).evaluate().isEmpty,
+      );
+      await tester.pumpAndSettle();
+      expect(gen.state.prompt, prompt);
+      expect(gen.state.characters.map((c) => c.positive), [
+        'silver hair',
+        'green eyes',
+      ]);
+      final ctl = editor().widget.controller;
+      final render = editor().renderEditable;
+      final bar = key('desktop-controls-scrollbar');
+      final bounds = tester.getRect(bar);
+      final scroll = tester.widget<Scrollbar>(bar).controller!;
+      scroll.jumpTo(0);
+      await tester.pumpAndSettle();
+      final at = ctl.text.indexOf('ocean 3') + 2;
+      final point = render.localToGlobal(
+        render.getLocalRectForCaret(TextPosition(offset: at)).center,
+      );
+      expect(bounds.contains(point), isTrue);
+      final click = await tester.startGesture(
+        point,
+        kind: ui.PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await click.up();
+      await tester.pumpAndSettle();
+      expect(ctl.selection.isCollapsed, isTrue);
+      expect(ctl.selection.extentOffset, closeTo(at, 1));
+      expect(
+        tester.getSize(key('desktop-tag-popover')).height,
+        lessThanOrEqualTo(40),
+      );
+      final mouse = await tester.startGesture(
+        Offset(bounds.right - 5, bounds.top + 12),
+        kind: ui.PointerDeviceKind.mouse,
+      );
+      await mouse.moveBy(const Offset(0, 85));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      final afterDrag = scroll.offset;
+      expect(afterDrag, greaterThan(0));
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: bounds.center,
+          scrollDelta: const Offset(0, 100),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(scroll.offset, greaterThan(afterDrag));
+      expect(ctl.selection.isCollapsed, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      await drainWrites(tester);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
   testWidgets('生成设置折叠在滚动离开和重建工作台后保留', (tester) async {

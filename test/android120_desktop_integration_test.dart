@@ -625,7 +625,7 @@ void main() {
             const Duration(seconds: 3),
           );
           expect(
-            find.byKey(const ValueKey('desktop-canvas-actions')),
+            find.byKey(const ValueKey('desktop-canvas-new')),
             findsOneWidget,
           );
           expect(tester.takeException(), isNull);

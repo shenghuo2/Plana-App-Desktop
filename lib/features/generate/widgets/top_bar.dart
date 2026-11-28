@@ -452,6 +452,7 @@ class _AuthModeChip extends ConsumerWidget {
 
 class _DesktopModelDropdown extends ConsumerWidget {
   const _DesktopModelDropdown();
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final model = ref.watch(generateProvider.select((s) => s.params.model));
@@ -520,7 +521,7 @@ class _DesktopModelDropdown extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(value, style: const TextStyle(fontSize: 13)),
-                      if (m.modelDescriptions[value]
+                      if (_modelDescription(context.l10n, value)
                           case final String description)
                         Text(
                           description,
@@ -582,7 +583,7 @@ class _DesktopModelDropdown extends ConsumerWidget {
 
 String? _modelDescription(AppLocalizations l, String model) => switch (model) {
   'NAI 5.0 Full' => l.descNai5Full,
-  'NAI 5.0 Full Medium' => l.descNai5Medium,
+  m.nai5FullMediumLabel => l.descNai5Medium,
   'NAI 5.0 Curated' => l.descNai5Curated,
   'NAI 4.5 Full' => l.descNai45Full,
   'NAI 4.5 Curated' => l.descNai45Curated,

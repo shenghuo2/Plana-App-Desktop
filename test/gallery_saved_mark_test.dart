@@ -45,7 +45,7 @@ void main() {
     final b = gal.addResult(bytes: _png, width: 8, height: 8, seed: 2);
     expect(a.saved, isFalse);
 
-    gal.markSaved([a.id]);
+    await gal.markSaved([a.id]);
     final now = {for (final r in c1.read(galleryProvider).results) r.id: r};
     expect(now[a.id]!.saved, isTrue);
     expect(now[a.id]!.bytes, isNotNull, reason: '打标不能把内存里的字节丢掉');
@@ -56,7 +56,7 @@ void main() {
     await _until(
       () async =>
           await indexFile.exists() &&
-          (await indexFile.readAsString()).contains('"sv"'),
+          (await indexFile.readAsString()).contains('"saved"'),
     );
 
     final stores2 = await AppStores.open(rootOverride: root);

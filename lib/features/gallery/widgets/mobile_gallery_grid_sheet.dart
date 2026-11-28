@@ -1451,7 +1451,7 @@ class _GalleryGridSheetState extends ConsumerState<_GalleryGridSheet>
               format: settings.format,
               album: job.album,
             );
-            gallery.markSaved([r.id]);
+            unawaited(gallery.markSaved([r.id]));
             saved++;
             savedHere++;
           }
