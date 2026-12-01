@@ -73,9 +73,28 @@ void main() {
         await sourceOf('NovelAI Diffusion V5 0ADF9AB7'),
         'NovelAI V5 Full',
       );
+      expect(
+        await sourceOf('NovelAI Diffusion V5 81E2A1BD'),
+        'NovelAI V5 Full',
+      );
+    });
+
+    test('V5 Full Medium 指纹 → Full Medium', () async {
+      expect(
+        await sourceOf('NovelAI Diffusion V5 93F4BD30'),
+        'NovelAI V5 Full Medium',
+      );
+      expect(
+        await sourceOf('NovelAI Diffusion V5 70AB5786'),
+        'NovelAI V5 Full Medium',
+      );
     });
 
     test('其余 V5 指纹 → Curated(官方那边就是 default 分支)', () async {
+      expect(
+        await sourceOf('NovelAI Diffusion V5 AD5A716B'),
+        'NovelAI V5 Curated',
+      );
       expect(
         await sourceOf('NovelAI Diffusion V5 12345678'),
         'NovelAI V5 Curated',
