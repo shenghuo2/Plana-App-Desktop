@@ -210,12 +210,18 @@ _PngTextChunks _extractPngTextChunks(Uint8List bytes) {
   final fields = isWebp(bytes) ? readWebpText(bytes) : readPngText(bytes);
   for (final e in fields.entries) {
     switch (e.key.toLowerCase()) {
-      case 'parameters': result.parameters = e.value;
-      case 'comment': result.comment = e.value;
-      case 'source': result.source = e.value;
-      case 'prompt': result.prompt = e.value;
-      case 'workflow': result.workflow = e.value;
-      case 'plana:sections': result.sections = e.value;
+      case 'parameters':
+        result.parameters = e.value;
+      case 'comment':
+        result.comment = e.value;
+      case 'source':
+        result.source = e.value;
+      case 'prompt':
+        result.prompt = e.value;
+      case 'workflow':
+        result.workflow = e.value;
+      case 'plana:sections':
+        result.sections = e.value;
     }
   }
   return result;
@@ -223,8 +229,8 @@ _PngTextChunks _extractPngTextChunks(Uint8List bytes) {
 
 // ============ NovelAI ============
 
-/// V5 Full 的两个权重指纹(取自 NAI 官方前端白名单)。
-const _v5FullHashes = ['657484a5', '0adf9ab7'];
+/// V5 Full 的权重指纹白名单（含 T2I/历史指纹 `657484a5` / `0adf9ab7` 与精确参考指纹 `81e2a1bd`）。
+const _v5FullHashes = ['657484a5', '0adf9ab7', '81e2a1bd'];
 
 /// 这串 Source 是不是 V5 Full。
 ///
