@@ -14,6 +14,7 @@ import '../../editor/editor_page.dart';
 import '../../editor/editor_models.dart' show pickEditorText;
 import 'collapsed_prompt_preview.dart';
 import '../../editor/editor_state.dart' show editorSessionsProvider;
+import '../../inspiration/widgets/char_pick_sheet.dart';
 import '../../inspiration/character_library_cover.dart';
 import '../../inspiration/widgets/tag_card.dart' show TagCardPreview;
 import '../../inspiration/tag_models.dart' show TagCategory, tagCategoryDef;
@@ -43,6 +44,7 @@ class CharacterCard extends ConsumerWidget {
     final notifier = ref.read(generateProvider.notifier);
     final scheme = context.scheme;
     final chars = state.characters;
+
     final cap = maxCharactersOf(state.params.model);
     final canAdd = chars.length < cap;
     final desktop = ref.watch(desktopModeProvider);
@@ -82,7 +84,7 @@ class CharacterCard extends ConsumerWidget {
                 PopupMenuItem(
                   value: c.id,
                   child: Text(
-                    '${i + 1}. ${characterDisplayName(context.l10n, c.name)}',
+                    '${i + 1}. ${promptCharacterName(context.l10n, c)}',
                   ),
                 ),
             ],
@@ -103,6 +105,39 @@ class CharacterCard extends ConsumerWidget {
             tooltip: context.l10n.clearAllCharacters,
             color: scheme.onSurfaceVariant,
             onTap: () => _confirmClear(context, notifier),
+          ),
+        if (desktop &&
+            ref.watch(
+              themeSettingsProvider.select((s) => s.showQuickInspiration),
+            ))
+          RoundIconBtn(
+            Icons.grid_view,
+            key: const ValueKey('character-quick-inspiration'),
+            size: actionSize,
+            tooltip: context.l10n.selectCharacter,
+            color: scheme.onSurfaceVariant,
+            onTap: canAdd
+                ? () async {
+                    final picks = await showCharPickSheet(
+                      context,
+                      max: cap - chars.length,
+                    );
+                    if (picks == null ||
+                        !context.mounted ||
+                        ref.read(canvasWorkspaceProvider).activeId !=
+                            canvasId) {
+                      return;
+                    }
+                    ref.read(editorSessionsProvider).flushPending();
+                    final covers = {
+                      for (final p in picks) p.entry.id: p.preview,
+                    };
+                    notifier.addEntryCharacters(
+                      picks.map((p) => p.entry),
+                      previewOf: (e) => covers[e.id],
+                    );
+                  }
+                : null,
           ),
         RoundIconBtn(
           Icons.add,
@@ -199,6 +234,41 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
     return ref.watch(characterLibraryCoverProvider(char)).value;
   }
 
+  Future<void> _pickAvatar() async {
+    final canvas = ref.read(canvasWorkspaceProvider).activeId;
+    final id = char.id;
+    ref.read(editorSessionsProvider).flushPending();
+    final picks = await showCharPickSheet(context);
+    if (!mounted ||
+        picks == null ||
+        picks.isEmpty ||
+        ref.read(canvasWorkspaceProvider).activeId != canvas) {
+      return;
+    }
+    final current = ref
+        .read(generateProvider)
+        .characters
+        .where((c) => c.id == id)
+        .firstOrNull;
+    if (current == null) return;
+    final pick = picks.first;
+    if ((current.positive.isNotEmpty || current.negative.isNotEmpty) &&
+        !await confirmDialog(
+          context,
+          title: context.l10n.replaceCharacter,
+          message: context.l10n.replaceFromInspiration(pick.entry.name),
+          confirmLabel: context.l10n.replace,
+        )) {
+      return;
+    }
+    if (!mounted || ref.read(canvasWorkspaceProvider).activeId != canvas) {
+      return;
+    }
+    ref
+        .read(generateProvider.notifier)
+        .replaceCharacterEntry(id, pick.entry, pick.preview);
+  }
+
   Future<void> _previewAvatar(String avatar) async {
     if (_avatarPreviewOpen) return;
     _avatarPreviewOpen = true;
@@ -211,8 +281,8 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
                 version: RemoteImageStore.versionOf(avatar),
               )
             : FileImage(File(avatar)),
-        title: char.name,
-        errorMessage: '这张角色图片暂时无法读取',
+        title: promptCharacterName(context.l10n, char),
+        errorMessage: context.l10n.avatarUnavailable,
       );
     } finally {
       _avatarPreviewOpen = false;
@@ -227,7 +297,7 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
   Future<void> _rename(BuildContext context, GenerateNotifier notifier) async {
     final l = context.l10n;
     final fallback = '角色 ${index + 1}';
-    final shown = characterDisplayName(l, char.name);
+    final shown = promptCharacterName(l, char);
     final ctrl = TextEditingController(text: shown);
     final name = await showDialog<String>(
       context: context,
@@ -344,7 +414,7 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
                                     char.positiveRaw,
                                     char.positive,
                                   ),
-                                  emptyText: '点击展开编辑提示词…',
+                                  emptyText: context.l10n.tapExpandPrompt,
                                   enabled: enabled,
                                   maxLines: 2,
                                   style: context.texts.bodyMedium,
@@ -467,20 +537,34 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
     );
     final statusWidth = enabled
         ? 0.0
-        : 4 + textWidth('已禁用', context.texts.labelSmall!);
+        : 4 +
+              textWidth(
+                context.l10n.desktopDisabled,
+                context.texts.labelSmall!,
+              );
     // Avatar, toggle, name padding, separation and trailing controls.
     final leadingWidth = 34 + 5 + 38 + 8 + nameWidth + statusWidth;
     final actionsWidth =
         26 + (collapsible ? 36 : 0) + 16 + 15 + 5 + positionWidth + 2 + 30 + 18;
     final requiredWidth = leadingWidth + 8 + actionsWidth;
     final avatar = _avatar;
+    final quick = ref.watch(
+      themeSettingsProvider.select((s) => s.showQuickInspiration),
+    );
     final leading = Row(
       children: [
         Tooltip(
-          message: avatar == null ? '' : context.l10n.desktopImagePreview,
+          message: quick
+              ? (avatar == null
+                    ? context.l10n.selectCharacter
+                    : context.l10n.quickAvatarHint)
+              : (avatar == null ? '' : context.l10n.desktopImagePreview),
           child: InkWell(
             key: ValueKey('character-avatar-${char.id}'),
-            onTap: avatar == null ? null : () => _previewAvatar(avatar),
+            onTap: avatar == null
+                ? (quick ? _pickAvatar : null)
+                : () => _previewAvatar(avatar),
+            onSecondaryTap: quick && avatar != null ? _pickAvatar : null,
             borderRadius: BorderRadius.circular(8),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
@@ -511,7 +595,9 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
                 ? scheme.primary.withValues(alpha: .12)
                 : Colors.transparent,
           ),
-          tooltip: enabled ? '停用(保留配置)' : '启用',
+          tooltip: enabled
+              ? context.l10n.disableKeepConfig
+              : context.l10n.enable,
           visualDensity: const VisualDensity(horizontal: -3, vertical: -3),
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
@@ -533,7 +619,7 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
                       vertical: 4,
                     ),
                     child: Text(
-                      char.name,
+                      promptCharacterName(context.l10n, char),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: context.texts.bodyLarge!.copyWith(
@@ -551,7 +637,7 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
                 // 原先两个都 flex:1 平分,标签分到的一半装不下,
                 // 就从尾巴开始吃 —— 屏幕上只剩「已禁用 ·…」。
                 Text(
-                  l10nNow.desktopDisabled,
+                  context.l10n.desktopDisabled,
                   style: context.texts.labelSmall!.copyWith(
                     color: scheme.outline,
                   ),
@@ -639,7 +725,7 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
                   size: 20,
                   color: scheme.error.withValues(alpha: .85),
                 ),
-                tooltip: l10nNow.deleteCharacter,
+                tooltip: context.l10n.deleteCharacter,
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
               ),
@@ -693,9 +779,7 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
     ref.read(generateProvider.notifier).removeCharacter(removed.id);
     hintSnack(
       context,
-      context.l10n.deletedNamed(
-        characterDisplayName(context.l10n, removed.name),
-      ),
+      context.l10n.deletedNamed(promptCharacterName(context.l10n, removed)),
       icon: Icons.delete_outline,
       actionLabel: context.l10n.undo,
       onAction: () => canvases.updatePrompts(
@@ -754,7 +838,7 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Text(
-          characterDisplayName(context.l10n, char.name),
+          promptCharacterName(context.l10n, char),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: context.texts.bodyLarge!.copyWith(
@@ -913,7 +997,7 @@ class _CharacterTileState extends ConsumerState<_CharacterTile> {
                     _Avatar(
                       key: ValueKey('character-avatar-${char.id}'),
                       url: avatar,
-                      name: characterDisplayName(context.l10n, char.name),
+                      name: promptCharacterName(context.l10n, char),
                       enabled: enabled,
                       onTap: avatar == null
                           ? null

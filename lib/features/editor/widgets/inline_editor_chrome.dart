@@ -110,19 +110,26 @@ class InlineEditorChrome extends ConsumerWidget {
             spacing: 8,
             runSpacing: 4,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  tab(true, '提示', Icons.edit_outlined),
-                  const SizedBox(width: 4),
-                  tab(false, '排除', Icons.block),
+                  tab(
+                    true,
+                    context.l10n.promptTabPositive,
+                    Icons.edit_outlined,
+                  ),
+                  tab(false, context.l10n.promptTabNegative, Icons.block),
                 ],
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    tooltip: chipMode ? '切换文本编辑' : '切换标签视图',
+                    tooltip: chipMode
+                        ? context.l10n.editAsText
+                        : context.l10n.editAsTags,
                     key: ValueKey('$prefix-mode'),
                     onPressed: onToggleMode,
                     icon: Icon(
@@ -130,7 +137,7 @@ class InlineEditorChrome extends ConsumerWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: l10nNow.undo,
+                    tooltip: context.l10n.undo,
                     key: ValueKey('$prefix-undo'),
                     onPressed: state.canUndo ? notifier.undo : null,
                     icon: const Icon(Icons.undo_rounded),

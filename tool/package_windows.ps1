@@ -202,6 +202,7 @@ source-code.zip 包含本版本 Windows 构建源码，测试使用时无需解�
     }
     $sourceLicenses = Join-Path $sourceStage 'docs/runtime-licenses'
     New-Item -ItemType Directory -Path $sourceLicenses -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/drive-vault-v1.md') -Destination (Join-Path $sourceStage 'docs')
     Get-ChildItem -LiteralPath (Join-Path $projectRoot 'docs/runtime-licenses') -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $sourceLicenses }
     @"
 Windows source for Plana $version

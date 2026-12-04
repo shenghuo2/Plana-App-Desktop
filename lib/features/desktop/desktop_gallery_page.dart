@@ -37,7 +37,7 @@ Future<void> showDesktopLibraryPicker(
   WidgetRef ref,
 ) async {
   if (ref.read(inpaintSessionProvider) != null) {
-    hintSnack(context, l10nNow.desktopFinishInpaintingToSwitchGalleries);
+    hintSnack(context, context.l10n.desktopFinishInpaintingToSwitchGalleries);
     return;
   }
   final canvas = ref.read(canvasWorkspaceProvider).activeId;
@@ -74,7 +74,7 @@ Future<void> setDesktopCanvasGalleryMode(
 }) async {
   if (canvas != ref.read(canvasWorkspaceProvider).activeId) return;
   if (ref.read(inpaintSessionProvider) != null) {
-    hintSnack(context, l10nNow.desktopFinishInpaintingToSwitchGalleries);
+    hintSnack(context, context.l10n.desktopFinishInpaintingToSwitchGalleries);
     return;
   }
   if (temporary) {
@@ -127,26 +127,28 @@ class DesktopLibraryButton extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (compact)
-              IconButton(
-                key: const ValueKey('desktop-library-picker'),
-                tooltip: l10nNow.desktopSwitchGallery,
-                style: IconButton.styleFrom(
-                  backgroundColor: temporary
-                      ? context.scheme.primary.withValues(alpha: .08)
-                      : context.scheme.surfaceContainerLowest,
-                  foregroundColor: temporary
-                      ? context.scheme.primary
-                      : context.scheme.onSurfaceVariant,
-                  side: BorderSide(color: context.scheme.outlineVariant),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+              Flexible(
+                child: IconButton(
+                  key: const ValueKey('desktop-library-picker'),
+                  tooltip: context.l10n.desktopSwitchGallery,
+                  style: IconButton.styleFrom(
+                    backgroundColor: temporary
+                        ? context.scheme.primary.withValues(alpha: .08)
+                        : context.scheme.surfaceContainerLowest,
+                    foregroundColor: temporary
+                        ? context.scheme.primary
+                        : context.scheme.onSurfaceVariant,
+                    side: BorderSide(color: context.scheme.outlineVariant),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    minimumSize: const Size(30, 30),
+                    padding: const EdgeInsets.all(5),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  minimumSize: const Size(30, 30),
-                  padding: const EdgeInsets.all(5),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  onPressed: () => showDesktopLibraryPicker(context, ref),
+                  icon: libraryIcon,
                 ),
-                onPressed: () => showDesktopLibraryPicker(context, ref),
-                icon: libraryIcon,
               )
             else
               Flexible(
@@ -176,7 +178,7 @@ class DesktopLibraryButton extends ConsumerWidget {
                         child: Text(
                           temporary
                               ? context.l10n.temporaryName
-                              : l10nNow.desktopSwitchGallery,
+                              : context.l10n.desktopSwitchGallery,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: context.texts.labelMedium!.copyWith(

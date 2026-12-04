@@ -841,7 +841,11 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
     if (_desktop) {
       if (_img == null) return;
       if (_img!.width < 8 || _img!.height < 8) {
-        hintSnack(context, l10nNow.desktopThisImageIsTooSmallForAFocused, icon: Icons.crop);
+        hintSnack(
+          context,
+          context.l10n.desktopThisImageIsTooSmallForAFocused,
+          icon: Icons.crop,
+        );
         return;
       }
       if (!_cropMode) {
@@ -1144,7 +1148,9 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
       final scroll = signal as PointerScrollEvent;
       final anchor = scroll.localPosition;
       final imagePoint = _toImg(anchor);
-      final factor = math.exp(-scroll.scrollDelta.dy.clamp(-400.0, 400.0) / 200);
+      final factor = math.exp(
+        -scroll.scrollDelta.dy.clamp(-400.0, 400.0) / 200,
+      );
       final next = (_scale * factor).clamp(_fitScale * 0.5, _fitScale * 10.0);
       if (next == _scale) return;
       setState(() {
@@ -1385,7 +1391,7 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
       context,
       resized ? '分辨率已按重绘底图调整为 $width×$height' : '已存入重绘',
       icon: resized ? Icons.aspect_ratio : Icons.brush,
-      actionLabel: '撤销',
+      actionLabel: context.l10n.undo,
       onAction: () => canvases.undoWrite(before, canvasId),
     );
     ref.read(shellIndexProvider.notifier).select(kTabCreate);
@@ -1776,7 +1782,9 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
           outH: img.height,
         );
       } else {
-        image = isNaiImageFormat(_currentBytes) ? _currentBytes : await ensurePng(_currentBytes);
+        image = isNaiImageFormat(_currentBytes)
+            ? _currentBytes
+            : await ensurePng(_currentBytes);
         mask = await maskToPng(grid);
       }
       if (!mounted) return;
@@ -2133,7 +2141,7 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
               _ToolBtn(
                 key: const ValueKey('inpaint-tool-brush'),
                 icon: _assist ? Icons.my_location : Icons.brush,
-                label: _assist ? '偏位' : context.l10n.draw,
+                label: _assist ? context.l10n.toolOffset : context.l10n.draw,
                 active: _tool == _Tool.brush,
                 onTap: () => _tapTool(_Tool.brush),
               ),
@@ -2148,7 +2156,7 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
                 _ToolBtn(
                   key: const ValueKey('inpaint-tool-fill'),
                   icon: Icons.format_color_fill,
-                  label: l10nNow.desktopFullImageMask,
+                  label: context.l10n.desktopFullImageMask,
                   active: _tool == _Tool.fill,
                   onTap: () => _tapTool(_Tool.fill),
                 ),
@@ -2158,7 +2166,9 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
                     icon: _brushShape == MaskBrushShape.circle
                         ? Icons.circle_outlined
                         : Icons.crop_square,
-                    label: _brushShape == MaskBrushShape.circle ? '圆形刷' : '方形刷',
+                    label: _brushShape == MaskBrushShape.circle
+                        ? context.l10n.roundBrushUi
+                        : context.l10n.squareBrushUi,
                     onTap: _toggleBrushShape,
                   ),
               ],
@@ -2176,7 +2186,9 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
                 _ToolBtn(
                   key: const ValueKey('inpaint-tool-crop'),
                   icon: Icons.crop,
-                  label: _desktop ? '框选' : '局部',
+                  label: _desktop
+                      ? context.l10n.rectSelectUi
+                      : context.l10n.toolRegion,
                   active: _desktop ? _tool == _Tool.crop : _cropMode,
                   onTap: _toggleCrop,
                 ),
@@ -2191,7 +2203,7 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
                 _ToolBtn(
                   key: const ValueKey('inpaint-redo'),
                   icon: Icons.redo,
-                  label: l10nNow.restore,
+                  label: context.l10n.restore,
                   enabled: _redo.isNotEmpty,
                   onTap: _redoOnce,
                 ),
@@ -2261,7 +2273,9 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
                     icon: _brushShape == MaskBrushShape.circle
                         ? Icons.circle_outlined
                         : Icons.crop_square,
-                    label: _brushShape == MaskBrushShape.circle ? '圆形刷' : '方形刷',
+                    label: _brushShape == MaskBrushShape.circle
+                        ? context.l10n.roundBrushUi
+                        : context.l10n.squareBrushUi,
                     active: false,
                     onTap: _toggleBrushShape,
                   )
@@ -2280,7 +2294,7 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
                 else if (_censorStyle == CensorStyle.mosaic)
                   _ParamChip(
                     icon: Icons.grid_4x4,
-                    label: l10nNow.censorBlock,
+                    label: context.l10n.censorBlock,
                     value: '${_censorBlock * 8}',
                     active: _slider == _SliderTarget.block,
                     onTap: () => setState(
@@ -2294,7 +2308,7 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
                   _ParamChip(
                     icon: Icons.palette_outlined,
                     swatch: Color(_censorColor),
-                    label: l10nNow.censorColorShort,
+                    label: context.l10n.censorColorShort,
                     value: censorColorLabel(_censorColor),
                     active: false,
                     onTap: _pickCensorColor,
@@ -2306,7 +2320,7 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
                     child: _censorMode
                         ? _buildCensorCta()
                         : _buildCtaArea(
-                            '保存遮罩',
+                            context.l10n.saveMask,
                             onPressed: _fire,
                             disabled: _focusError != null,
                           ),
@@ -2341,7 +2355,7 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
       child: Row(
         children: [
           Text(
-            l10nNow.desktopContextMargin,
+            context.l10n.desktopContextMargin,
             style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
           ),
           Expanded(
@@ -2391,16 +2405,16 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
           children: [
             _buildExpandControls([
               if (_desktop) ...[
-                Text(l10nNow.desktopExtendEdges),
+                Text(context.l10n.desktopExtendEdges),
                 for (final side in _ExpandHandle.values)
                   ExpandEdgeInput(
                     key: ValueKey('expand-edge-${side.name}'),
                     side: side.name,
                     label: switch (side) {
-                      _ExpandHandle.top => '上',
-                      _ExpandHandle.bottom => '下',
-                      _ExpandHandle.left => '左',
-                      _ExpandHandle.right => '右',
+                      _ExpandHandle.top => context.l10n.edgeTopUi,
+                      _ExpandHandle.bottom => context.l10n.edgeBottomUi,
+                      _ExpandHandle.left => context.l10n.edgeLeftUi,
+                      _ExpandHandle.right => context.l10n.edgeRightUi,
                     },
                     value: _padOf(side),
                     onChanged: (value) => _editPad(side, value),
@@ -2408,7 +2422,7 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Text(
-                    '尺寸 $tw×$th',
+                    context.l10n.imageSizeUi(tw, th),
                     key: const ValueKey('expand-result-size'),
                   ),
                 ),
@@ -2446,7 +2460,7 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
                 _ToolBtn(
                   key: const ValueKey('inpaint-redo'),
                   icon: Icons.redo,
-                  label: l10nNow.restore,
+                  label: context.l10n.restore,
                   enabled: _redo.isNotEmpty,
                   onTap: _redoOnce,
                 ),
@@ -2480,7 +2494,10 @@ class _InpaintOverlayState extends ConsumerState<InpaintOverlay>
             SizedBox(
               height: 46,
               width: double.infinity,
-              child: _buildCtaArea('保存扩图', disabled: !_hasExpand),
+              child: _buildCtaArea(
+                context.l10n.saveExpand,
+                disabled: !_hasExpand,
+              ),
             ),
           ],
         ),

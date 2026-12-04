@@ -361,7 +361,7 @@ class _BottomActionBarState extends ConsumerState<BottomActionBar> {
                 const SizedBox(width: 9),
                 // 循环伴钮:进循环面板(选张数并开始);运行中高亮,面板里可停
                 Tooltip(
-                  message: l10nNow.loopGenerate,
+                  message: context.l10n.loopGenerate,
                   child: AnimatedContainer(
                     duration: Motion.fast,
                     width: 52,
@@ -693,9 +693,9 @@ class GenerationCostPill extends ConsumerWidget {
     if (quote.free) return const CostPill(cost: 0);
     return Tooltip(
       message:
-          quote.status ??
-          l10nNow.desktopTheRelayChargesPerImageCheckWalletTransactions,
-      child: CostPill(cost: 0, relayLabel: quote.label),
+          quote.statusLabel(context.l10n) ??
+          context.l10n.desktopTheRelayChargesPerImageCheckWalletTransactions,
+      child: CostPill(cost: 0, relayLabel: quote.label(context.l10n)),
     );
   }
 }
@@ -801,7 +801,7 @@ class CostPill extends StatelessWidget {
                   : !paid
                   ? [
                       Text(
-                        l10nNow.free,
+                        context.l10n.free,
                         maxLines: 1,
                         softWrap: false,
                         style: style,

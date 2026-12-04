@@ -1,3 +1,7 @@
+import 'package:plana_app/features/generate/generate_state.dart';
+import 'package:plana_app/features/generate/models.dart';
+import 'package:plana_app/core/store/app_stores.dart';
+import 'support/pump_until.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -8,13 +12,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plana_app/core/platform/desktop.dart';
-import 'package:plana_app/core/store/app_stores.dart';
 import 'package:plana_app/core/ui/image_drop.dart';
 import 'package:plana_app/features/generate/preset_file.dart';
-import 'package:plana_app/features/generate/generate_state.dart';
 import 'package:plana_app/features/generate/preset_manage_page.dart';
 import 'package:plana_app/features/generate/prompt_presets.dart';
-import 'support/pump_until.dart';
 
 class _Picker extends FilePicker {
   String? text;
@@ -59,9 +60,9 @@ class _MemoryPresets extends PromptPresetsNotifier {
   int activations = 0;
   int reorders = 0;
   final imported = <List<PromptPreset>>[];
-  PromptPresetsState get current => state.requireValue;
   String get activeId =>
       selectedPromptPresetId(ref.read(generateProvider), state.requireValue);
+  PromptPresetsState get current => state.requireValue;
 
   @override
   Future<PromptPresetsState> build() async => const PromptPresetsState(
@@ -115,10 +116,21 @@ void main() {
   tearDown(() => FilePicker.platform = originalPicker);
 
   Future<void> mount(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1024, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final stores = AppStores.ephemeral();
+    stores.workspace.initial = GenerateState.initial().copyWith(
+      promptPresetId: 'c',
+    );
+    addTearDown(() async {
+      await pumpUntilComplete(tester, stores.flushForExit());
+    });
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          appStoresProvider.overrideWithValue(AppStores.ephemeral()),
+          appStoresProvider.overrideWithValue(stores),
           desktopModeProvider.overrideWithValue(true),
           promptPresetsProvider.overrideWith(() => presets),
         ],
@@ -128,10 +140,6 @@ void main() {
         ),
       ),
     );
-    final scope = ProviderScope.containerOf(
-      tester.element(find.byType(PromptPresetManagePage)),
-    );
-    scope.read(generateProvider.notifier).setPromptPreset('c');
     // The initial canvas save is debounced by 800 ms.
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
@@ -276,7 +284,21 @@ void main() {
     'mouse movement reorders immediately without activating or editing',
     (tester) async {
       await mount(tester);
-      final first = tester.getRect(find.byKey(const ValueKey('a')));
+      final card = find.byKey(const ValueKey('prompt-preset-card-a'));
+      final first = tester.getRect(card);
+      final indicator = find.descendant(
+        of: card,
+        matching: find.byIcon(Icons.radio_button_off),
+      );
+      expect(find.byIcon(Icons.drag_indicator), findsNothing);
+      expect(
+        tester.getRect(indicator).left - first.left,
+        lessThanOrEqualTo(16),
+      );
+      expect(
+        tester.getRect(find.text('Alpha')).left,
+        tester.getRect(find.text('+ a')).left,
+      );
       final last = tester.getRect(find.byKey(const ValueKey('c')));
       final pointer = await tester.startGesture(
         first.center,
@@ -411,7 +433,6 @@ void main() {
             promptPresetsProvider.future,
           );
           expect(restored.presets.map((p) => p.id), orderBefore);
-          expect(restored.presets.any((p) => p.id == 'first'), isTrue);
           expect(restoredContainer.read(activePromptPresetIdProvider), 'first');
           final first = restored.presets.firstWhere((p) => p.id == 'first');
           expect(first.positive, 'a');
