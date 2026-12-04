@@ -1,13 +1,14 @@
 import '../../../core/ui/desktop_text_selection.dart';
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show BoxHeightStyle, PointerDeviceKind;
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/gestures.dart'
     show GestureBinding, computePanSlop, kPrimaryButton;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderEditable, RenderProxyBox;
+import 'package:flutter/rendering.dart'
+    show RenderEditable, RenderEditablePainter, RenderProxyBox;
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart' show HardwareKeyboard;
 
@@ -93,6 +94,31 @@ class AnnotatedFieldState extends State<AnnotatedField>
   // must not restore the sidebar's PageStorage offset, then animate back to
   // zero while the separately painted weights/translations stay in place.
   final _textScroll = ScrollController(keepScrollOffset: false);
+  final _editablePainter = _AnnotatedEditablePainter();
+  RenderEditable? _attachedEditable;
+  bool _foldHitSyncPending = false;
+
+  void _attachEditable(RenderEditable editable) {
+    if (_attachedEditable != null &&
+        _attachedEditable != editable &&
+        _attachedEditable!.attached &&
+        _attachedEditable!.painter == _editablePainter) {
+      _attachedEditable!.painter = null;
+    }
+    _attachedEditable = editable;
+    if (editable.painter != _editablePainter) {
+      editable.painter = _editablePainter;
+    }
+  }
+
+  void _scheduleFoldHitSync() {
+    if (_foldHitSyncPending || !mounted) return;
+    _foldHitSyncPending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _foldHitSyncPending = false;
+      if (mounted) setState(() {});
+    });
+  }
 
   RenderEditable? _editable() {
     RenderEditable? render;
@@ -428,6 +454,12 @@ class AnnotatedFieldState extends State<AnnotatedField>
   TextSelection? _lastSel;
 
   void _onController() {
+    _editablePainter.syncController(
+      widget.controller.text,
+      widget.controller.foldBodies,
+      widget.controller.foldIcons,
+      transCacheRev,
+    );
     if (_mousePointer != null && _mouseText != widget.controller.text) {
       cancelMouseGesture();
     }
@@ -496,6 +528,13 @@ class AnnotatedFieldState extends State<AnnotatedField>
 
   @override
   void dispose() {
+    if (_attachedEditable case final editable?) {
+      if (editable.attached && editable.painter == _editablePainter) {
+        editable.painter = null;
+      }
+      _attachedEditable = null;
+    }
+    _editablePainter.dispose();
     _foldTap.reset();
     _mouseTicker.dispose();
     _textScroll.dispose();
@@ -521,6 +560,27 @@ class AnnotatedFieldState extends State<AnnotatedField>
           fontSize: widget.fontSize,
           height: widget.showTrans ? null : 1.5,
         );
+    final textStyle = base.copyWith(color: scheme.onSurface);
+    _editablePainter.configure(
+      text: widget.controller.text,
+      foldBodies: widget.controller.foldBodies,
+      foldIcons: widget.controller.foldIcons,
+      iconColor: scheme.primary,
+      disabledIconColor: scheme.outline,
+      foldTitleColor: scheme.primary.withValues(alpha: .16),
+      foldDisabledTitleColor: scheme.onSurface.withValues(alpha: .12),
+      base: textStyle,
+      showTrans: widget.showTrans,
+      showWeightWash: widget.showWeightWash,
+      pal: pal,
+      sdWash: scheme.tertiary,
+      disabledWash: scheme.onSurface,
+      transColor: scheme.onSurfaceVariant,
+      revision: transCacheRev,
+    );
+    if (_editable() case final editable?) {
+      _attachEditable(editable);
+    }
 
     return NotificationListener<Notification>(
       onNotification: (n) {
@@ -539,79 +599,8 @@ class AnnotatedFieldState extends State<AnnotatedField>
             final width = constraints.maxWidth;
             return Stack(
               children: [
-                // 折叠底纹层(最底):单击检视标题，连续双击才解散。
-                // 不受权重高亮开关影响:折叠是结构,不是权重。
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: AnimatedBuilder(
-                      animation: widget.controller,
-                      builder: (_, _) => CustomPaint(
-                        painter: _FoldPainter(
-                          text: widget.controller.text,
-                          bodies: widget.controller.foldBodies,
-                          icons: widget.controller.foldIcons,
-                          iconColor: scheme.primary,
-                          disabledIconColor: scheme.outline,
-                          base: base,
-                          maxWidth: width - _kCaretMargin,
-                          scaler: scaler,
-                          withSpacing: widget.showTrans,
-                          title: scheme.primary.withValues(alpha: .16),
-                          disabledTitle: scheme.onSurface.withValues(
-                            alpha: .12,
-                          ),
-                          revision: transCacheRev,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                // 权重底色层:贴字形高度的圆角色带,范围含权重记号,
-                // 组=开记号到闭记号整条;嵌套/叠加权重=多层半透明叠色。
-                if (widget.showWeightWash)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: AnimatedBuilder(
-                        animation: widget.controller,
-                        builder: (_, _) => CustomPaint(
-                          painter: _WeightWashPainter(
-                            text: widget.controller.text,
-                            base: base,
-                            maxWidth: width - _kCaretMargin,
-                            scaler: scaler,
-                            withSpacing: widget.showTrans,
-                            pal: pal,
-                            sdWash: scheme.tertiary,
-                            disabledWash: scheme.onSurface,
-                            revision: transCacheRev,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (widget.showTrans)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: AnimatedBuilder(
-                        animation: widget.controller,
-                        builder: (_, _) => CustomPaint(
-                          painter: _FuriganaPainter(
-                            text: widget.controller.text,
-                            base: base,
-                            // RenderEditable 排版时给光标留 cursorWidth+1 的边距,
-                            // 注音层必须用同一宽度重排,否则临界行折点不一致,
-                            // 折点一岔开整行注音全错位(真机截图踩过)。
-                            maxWidth: width - _kCaretMargin,
-                            color: scheme.onSurfaceVariant,
-                            scaler: scaler,
-                            revision: transCacheRev,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                 // EditableText 无 textHeightBehavior 直参,靠 DefaultTextHeightBehavior
-                // 下发 even——与上面两个绘制层同款行距,底色/注音才与字严格对齐。
+                // 下发 even——高亮/注音直接挂在 RenderEditable.painter 上复用同一套排版。
                 Listener(
                   onPointerDown: _mousePress,
                   onPointerMove: _mouseMove,
@@ -622,6 +611,7 @@ class AnnotatedFieldState extends State<AnnotatedField>
                     mouseActive: () =>
                         _mousePointer != null || _mouseRevealHold,
                     padding: _revealPadding,
+                    onAttachEditable: _attachEditable,
                     child: DefaultTextHeightBehavior(
                       textHeightBehavior: _kEvenLeading,
                       child: TextField(
@@ -633,7 +623,7 @@ class AnnotatedFieldState extends State<AnnotatedField>
                         controller: widget.controller,
                         scrollController: _textScroll,
                         focusNode: widget.focusNode,
-                        style: base.copyWith(color: scheme.onSurface),
+                        style: textStyle,
                         maxLines: null,
                         minLines: widget.minLines,
                         scrollPhysics: widget.scrollable
@@ -646,10 +636,15 @@ class AnnotatedFieldState extends State<AnnotatedField>
                         textInputAction: TextInputAction.newline,
                         decoration: InputDecoration(
                           isDense: true,
-                          filled: widget.scrollable ? null : false,
+                          filled: false,
                           isCollapsed: true,
                           contentPadding: EdgeInsets.zero,
                           border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          errorBorder: InputBorder.none,
+                          focusedErrorBorder: InputBorder.none,
                           hintText: widget.hint,
                           hintStyle: base.copyWith(color: scheme.outline),
                         ),
@@ -660,16 +655,38 @@ class AnnotatedFieldState extends State<AnnotatedField>
                 // The title hit area keeps inspection separate from caret movement.
                 // 独立热区而不是靠光标落点驱动 —— 光标移动/方向键/选择经过折叠时
                 // 不再误触发;矩形之外没有 widget,点击照常穿透给 TextField 定位
-                // 光标。同一 controller 布局,矩形与绘制层严格对齐。
+                // 光标。优先复用 RenderEditable 实际排版盒,首次构帧未排版时回退并
+                // 于帧末同步对齐。
                 Positioned.fill(
                   child: AnimatedBuilder(
                     animation: widget.controller,
-                    builder: (_, _) {
-                      final rects = _foldTitleRects(
+                    builder: (hitBuildContext, _) {
+                      final refs = parseFoldRefs(
                         widget.controller.text,
                         widget.controller.foldBodies,
-                        base: base,
-                        maxWidth: width - _kCaretMargin,
+                      );
+                      if (refs.isEmpty || width <= 0) {
+                        return const SizedBox.shrink();
+                      }
+                      final editable = _editable();
+                      final editableAligned =
+                          editable != null &&
+                          editable.hasSize &&
+                          editable.text?.toPlainText() ==
+                              widget.controller.text &&
+                          (editable.constraints.maxWidth - width).abs() < 0.5;
+                      if (!editableAligned) _scheduleFoldHitSync();
+                      final rects = _foldTitleRects(
+                        refs: refs,
+                        editable: editableAligned ? editable : null,
+                        fallbackSpan: editableAligned
+                            ? null
+                            : widget.controller.buildTextSpan(
+                                context: hitBuildContext,
+                                style: textStyle,
+                                withComposing: false,
+                              ),
+                        maxWidth: math.max(0.0, width - _kCaretMargin),
                         scaler: scaler,
                       );
                       if (rects.isEmpty) return const SizedBox.shrink();
@@ -741,6 +758,7 @@ class _HandleDragReveal extends SingleChildRenderObjectWidget {
     required this.active,
     required this.mouseActive,
     required this.padding,
+    required this.onAttachEditable,
     super.child,
   });
 
@@ -748,10 +766,11 @@ class _HandleDragReveal extends SingleChildRenderObjectWidget {
   final bool Function() active;
   final bool Function() mouseActive;
   final EdgeInsets padding;
+  final ValueChanged<RenderEditable> onAttachEditable;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderHandleDragReveal(active, mouseActive, padding);
+      _RenderHandleDragReveal(active, mouseActive, padding, onAttachEditable);
 
   @override
   void updateRenderObject(
@@ -761,16 +780,46 @@ class _HandleDragReveal extends SingleChildRenderObjectWidget {
     renderObject
       ..active = active
       ..mouseActive = mouseActive
-      ..padding = padding;
+      ..padding = padding
+      ..onAttachEditable = onAttachEditable;
   }
 }
 
 class _RenderHandleDragReveal extends RenderProxyBox {
-  _RenderHandleDragReveal(this.active, this.mouseActive, this.padding);
+  _RenderHandleDragReveal(
+    this.active,
+    this.mouseActive,
+    this.padding,
+    this.onAttachEditable,
+  );
 
   bool Function() active;
   bool Function() mouseActive;
   EdgeInsets padding;
+  ValueChanged<RenderEditable> onAttachEditable;
+
+  RenderEditable? _findEditable(RenderObject? root) {
+    RenderEditable? found;
+    void visit(RenderObject node) {
+      if (found != null) return;
+      if (node is RenderEditable) {
+        found = node;
+      } else {
+        node.visitChildren(visit);
+      }
+    }
+
+    if (root != null) visit(root);
+    return found;
+  }
+
+  @override
+  void performLayout() {
+    if (_findEditable(child) case final editable?) {
+      onAttachEditable(editable);
+    }
+    super.performLayout();
+  }
 
   @override
   void showOnScreen({
@@ -853,419 +902,388 @@ class _WatchedHandles extends MaterialTextSelectionControls
   }
 }
 
-/// 折叠标题 `#名字` 的命中矩形(跨行则多条)→ (名字, 行盒)。与绘制层同一
-/// measureSpan 布局,盒子坐标与底纹/注音严格对齐;取 max 行盒(含行距)让
-/// 热区顶满整行,窄标题也好点。
-List<(String, Rect)> _foldTitleRects(
-  String text,
-  Map<String, String> bodies, {
-  required TextStyle base,
+/// 折叠标题 `#名字` 的命中矩形(跨行则多条)→ (名字, 热区矩形)。
+/// 优先直接读取 [RenderEditable] 实际排版盒,未排版时使用同款切分 span 回退,
+/// 并竖向放宽 4px(clamp 至 >= 0) 让窄标题更易点击。
+List<(String, Rect)> _foldTitleRects({
+  required List<FoldRef> refs,
+  RenderEditable? editable,
+  InlineSpan? fallbackSpan,
   required double maxWidth,
   required TextScaler scaler,
 }) {
-  final refs = parseFoldRefs(text, bodies);
-  if (refs.isEmpty || maxWidth <= 0) return const [];
+  if (refs.isEmpty || (editable == null && maxWidth <= 0)) return const [];
+  final out = <(String, Rect)>[];
+  if (editable != null) {
+    for (final r0 in refs) {
+      final (a, b) = r0.titleRange;
+      for (final box in editable.getBoxesForSelection(
+        TextSelection(baseOffset: a, extentOffset: b),
+      )) {
+        final raw = box.toRect();
+        if (raw.width <= 0.5) continue;
+        final top = math.max(0.0, raw.top - 4.0);
+        out.add((
+          r0.name,
+          Rect.fromLTRB(raw.left, top, raw.right, raw.bottom + 4.0),
+        ));
+      }
+    }
+    return out;
+  }
   final tp = TextPainter(
-    text: measureSpan(text, scaler, base: base),
+    text: fallbackSpan,
     textDirection: TextDirection.ltr,
     textScaler: scaler,
     textHeightBehavior: _kEvenLeading,
     maxLines: null,
   )..layout(maxWidth: maxWidth);
-  final out = <(String, Rect)>[];
   for (final r0 in refs) {
     final (a, b) = r0.titleRange;
     for (final box in tp.getBoxesForSelection(
       TextSelection(baseOffset: a, extentOffset: b),
-      boxHeightStyle: BoxHeightStyle.max,
     )) {
-      final r = box.toRect();
-      if (r.width > 0.5) out.add((r0.name, r));
+      final raw = box.toRect();
+      if (raw.width <= 0.5) continue;
+      final top = math.max(0.0, raw.top - 4.0);
+      out.add((
+        r0.name,
+        Rect.fromLTRB(raw.left, top, raw.right, raw.bottom + 4.0),
+      ));
     }
   }
   tp.dispose();
   return out;
 }
 
-/// 折叠底纹层:占位符标题 `#名字` 范围一颗圆角药丸——「这是一枚折叠、点我
-/// 解散」全靠它(加 primary 字色)说清楚。占位符是真实正文字符,零布局技巧。
-class _FoldPainter extends CustomPainter {
-  _FoldPainter({
-    required this.text,
-    required this.bodies,
-    required this.icons,
-    required this.iconColor,
-    required this.disabledIconColor,
-    required this.base,
-    required this.maxWidth,
-    required this.scaler,
-    required this.withSpacing,
-    required this.title,
-    required this.disabledTitle,
-    required this.revision,
-  });
-
-  final String text;
-  final Map<String, String> bodies;
-  final Map<String, IconData> icons;
-  final Color iconColor, disabledIconColor;
-  final TextStyle base;
-  final double maxWidth;
-  final TextScaler scaler;
-  final bool withSpacing;
-  final Color title;
-  final Color disabledTitle;
-  final int revision;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (text.isEmpty || maxWidth <= 0) return;
-    final refs = parseFoldRefs(text, bodies);
-    if (refs.isEmpty) return;
-
-    final layout = TextPainter(
-      text: withSpacing
-          ? measureSpan(text, scaler, base: base)
-          : TextSpan(text: text, style: base),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-      textHeightBehavior: _kEvenLeading,
-      maxLines: null,
-    )..layout(maxWidth: maxWidth);
-
-    final paint = Paint();
-    for (final r0 in refs) {
-      final disabled = foldBodyDisabled(bodies[r0.name]!);
-      paint.color = disabled ? disabledTitle : title;
-      final (a, b) = r0.titleRange; // `#名字`
-      for (final box in layout.getBoxesForSelection(
-        TextSelection(baseOffset: a, extentOffset: b),
-      )) {
-        final r = box.toRect();
-        if (r.width <= 0.5) continue;
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTRB(r.left - 3, r.top - 1.5, r.right + 3, r.bottom + 1.5),
-            const Radius.circular(5),
-          ),
-          paint,
-        );
-      }
-      if (icons[r0.name] case final icon?) {
-        final cell = layout
-            .getBoxesForSelection(
-              TextSelection(baseOffset: a + 1, extentOffset: a + 2),
-            )
-            .firstOrNull
-            ?.toRect();
-        if (cell == null || cell.width <= 0) continue;
-        final glyph = TextPainter(
-          text: TextSpan(
-            text: String.fromCharCode(icon.codePoint),
-            style: TextStyle(
-              fontFamily: icon.fontFamily,
-              package: icon.fontPackage,
-              fontSize: math.min(cell.width, scaler.scale(base.fontSize ?? 16)),
-              height: 1,
-              color: disabled ? disabledIconColor : iconColor,
-            ),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        glyph.paint(
-          canvas,
-          cell.center - Offset(glyph.width / 2, glyph.height / 2),
-        );
-        glyph.dispose();
-      }
-    }
-    layout.dispose();
-  }
-
-  @override
-  bool shouldRepaint(covariant _FoldPainter old) =>
-      old.text != text ||
-      !mapEquals(old.bodies, bodies) ||
-      !mapEquals(old.icons, icons) ||
-      old.iconColor != iconColor ||
-      old.disabledIconColor != disabledIconColor ||
-      old.base != base ||
-      old.maxWidth != maxWidth ||
-      old.withSpacing != withSpacing ||
-      old.title != title ||
-      old.disabledTitle != disabledTitle ||
-      old.revision != revision;
-}
-
-/// 权重底色层(web WeightHighlightExtension 移植):
-/// - 范围**含权重记号**:单词条=整段语法,跨词条组=开记号画到闭记号
-/// - 贴字形高度(tight 字形盒 + 竖向 1.5px 余量 + 圆角),不染注音区
-/// - 嵌套组 / 组内自带权重 = 多条区间半透明叠色,内层自然更深
-/// - SD 语法 tertiary 按词条段绘制,优先于权重色带之上
-class _WeightWashPainter extends CustomPainter {
-  _WeightWashPainter({
-    required this.text,
-    required this.base,
-    required this.maxWidth,
-    required this.scaler,
-    required this.withSpacing,
-    required this.pal,
-    required this.sdWash,
-    required this.disabledWash,
-    required this.revision,
-  });
-
-  final String text;
-
-  /// TextField 实际渲染的基准样式(字号/行高),测量层必须同款。
-  final TextStyle base;
-
-  final double maxWidth;
-  final TextScaler scaler;
-
-  /// 是否启用译文宽度补偿(注音开时必须与 TextField 布局同构)。
-  final bool withSpacing;
-
-  /// 权重色相与强度曲线来源([EditorPalette.weightWash])。
-  final EditorPalette pal;
-
-  final Color sdWash;
-
-  /// 禁用词条那层中性底色(调用方给 onSurface,这里再压透明度)。
-  final Color disabledWash;
-
-  /// 翻译缓存版本:补偿间距随译文变化会挪断行,必须跟着重绘。
-  final int revision;
+/// 直接挂载到 [RenderEditable.painter] 的绘制器：与正文共用同一套 TextPainter
+/// 排版与 `_paintOffset`，按「折叠底纹 -> 权重/警示/禁用底色 -> 译文注音」三遍
+/// 绘制，消除独立 TextPainter 切分 span 不一致造成的断行与横向偏移。
+class _AnnotatedEditablePainter extends RenderEditablePainter {
+  String _text = '';
+  Map<String, String> _foldBodies = const {};
+  Map<String, IconData> _foldIcons = const {};
+  Color _iconColor = Colors.transparent;
+  Color _disabledIconColor = Colors.transparent;
+  Color _foldTitleColor = Colors.transparent;
+  Color _foldDisabledTitleColor = Colors.transparent;
+  TextStyle _base = kEditorBaseStyle;
+  bool _showTrans = true;
+  bool _showWeightWash = true;
+  EditorPalette _pal = EditorPalette.light;
+  Color _sdWash = Colors.transparent;
+  Color _disabledWash = Colors.transparent;
+  Color _transColor = Colors.transparent;
+  int _revision = 0;
 
   static const _vPad = 1.5;
   static const _radius = Radius.circular(4);
+  static const _transGap = 1.0;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (text.isEmpty || maxWidth <= 0) return;
-    final spans = <WeightSpan>[];
-    final toks = parseToks(text, weightSpans: spans);
+  void configure({
+    required String text,
+    required Map<String, String> foldBodies,
+    required Map<String, IconData> foldIcons,
+    required Color iconColor,
+    required Color disabledIconColor,
+    required Color foldTitleColor,
+    required Color foldDisabledTitleColor,
+    required TextStyle base,
+    required bool showTrans,
+    required bool showWeightWash,
+    required EditorPalette pal,
+    required Color sdWash,
+    required Color disabledWash,
+    required Color transColor,
+    required int revision,
+  }) {
+    final changed =
+        _text != text ||
+        !mapEquals(_foldBodies, foldBodies) ||
+        !mapEquals(_foldIcons, foldIcons) ||
+        _iconColor != iconColor ||
+        _disabledIconColor != disabledIconColor ||
+        _foldTitleColor != foldTitleColor ||
+        _foldDisabledTitleColor != foldDisabledTitleColor ||
+        _base != base ||
+        _showTrans != showTrans ||
+        _showWeightWash != showWeightWash ||
+        _pal != pal ||
+        _sdWash != sdWash ||
+        _disabledWash != disabledWash ||
+        _transColor != transColor ||
+        _revision != revision;
+    if (!changed) return;
+    _text = text;
+    _foldBodies = Map.unmodifiable(foldBodies);
+    _foldIcons = Map.unmodifiable(foldIcons);
+    _iconColor = iconColor;
+    _disabledIconColor = disabledIconColor;
+    _foldTitleColor = foldTitleColor;
+    _foldDisabledTitleColor = foldDisabledTitleColor;
+    _base = base;
+    _showTrans = showTrans;
+    _showWeightWash = showWeightWash;
+    _pal = pal;
+    _sdWash = sdWash;
+    _disabledWash = disabledWash;
+    _transColor = transColor;
+    _revision = revision;
+    notifyListeners();
+  }
 
-    // 词条级警示区间(SD tertiary),画在权重色带之上
-    final overlays = <(int, int, Color)>[];
-    // 禁用词条的区间。**它们不铺权重色带** —— 一枚关掉的词还顶着一片加权蓝,
-    // 说的是两件互相矛盾的事;chip 那边早就是这个规矩(禁用不铺色),正文这边
-    // 一直漏了。改成铺一层中性灰:划掉 + 压暗 + 一层底,三样一起才看得出来。
-    final off = <(int, int)>[];
-    for (final t in toks) {
-      if (t.disabled) {
-        off.add((t.segStart, t.segEnd));
-        overlays.add((
-          t.segStart,
-          t.segEnd,
-          disabledWash.withValues(alpha: .1),
-        ));
-        continue;
-      }
-      if (isSdWeightSeg(text.substring(t.segStart, t.segEnd))) {
-        overlays.add((t.segStart, t.segEnd, sdWash.withValues(alpha: .16)));
-      }
-    }
-    if (spans.isEmpty && overlays.isEmpty) return;
-    bool isOff(int a, int b) => off.any((r) => a >= r.$1 && b <= r.$2);
-
-    final layout = TextPainter(
-      text: withSpacing
-          ? measureSpan(text, scaler, base: base)
-          : TextSpan(text: text, style: base),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-      textHeightBehavior: _kEvenLeading,
-      maxLines: null,
-    )..layout(maxWidth: maxWidth);
-    final spacing = withSpacing
-        ? tagExtraSpacing(text, scaler, base: base)
-        : const <int, double>{};
-
-    void drawRange(int start, int end, Color color) {
-      if (end <= start) return;
-      final boxes = layout.getBoxesForSelection(
-        TextSelection(baseOffset: start, extentOffset: end),
-      );
-      if (boxes.isEmpty) return;
-      final paint = Paint()..color = color;
-      // 末字符若带译文补偿间距,回收那截空推距(色带不越过词面)
-      final trim = spacing[end - 1] ?? 0.0;
-      for (var i = 0; i < boxes.length; i++) {
-        var r = boxes[i].toRect();
-        if (i == boxes.length - 1 && trim > 0) {
-          r = Rect.fromLTRB(
-            r.left,
-            r.top,
-            (r.right - trim).clamp(r.left, double.infinity),
-            r.bottom,
-          );
-        }
-        if (r.width <= 0) continue;
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTRB(
-              r.left - 1,
-              r.top - _vPad,
-              r.right + 1,
-              r.bottom + _vPad,
-            ),
-            _radius,
-          ),
-          paint,
-        );
-      }
-    }
-
-    for (final s in spans) {
-      if (isOff(s.start, s.end)) continue; // 见上:禁用不铺权重色
-      final c = pal.weightWash(s.mult);
-      if (c != null) drawRange(s.start, s.end, c);
-    }
-    for (final (a, b, c) in overlays) {
-      drawRange(a, b, c);
-    }
-    layout.dispose();
+  void syncController(
+    String text,
+    Map<String, String> foldBodies,
+    Map<String, IconData> foldIcons,
+    int revision,
+  ) {
+    final changed =
+        _text != text ||
+        !mapEquals(_foldBodies, foldBodies) ||
+        !mapEquals(_foldIcons, foldIcons) ||
+        _revision != revision;
+    if (!changed) return;
+    _text = text;
+    _foldBodies = Map.unmodifiable(foldBodies);
+    _foldIcons = Map.unmodifiable(foldIcons);
+    _revision = revision;
+    notifyListeners();
   }
 
   @override
-  bool shouldRepaint(covariant _WeightWashPainter old) =>
-      old.text != text ||
-      old.base != base ||
-      old.maxWidth != maxWidth ||
-      old.withSpacing != withSpacing ||
-      old.pal != pal ||
-      old.sdWash != sdWash ||
-      old.disabledWash != disabledWash ||
-      old.revision != revision;
-}
-
-/// 翻译当「注音」:始终单行,左端钉词首;地皮由词尾宽度补偿保证
-/// (tag 占位 = max(英文, 译文));行尾放不下先回夹再尾截兜底。
-class _FuriganaPainter extends CustomPainter {
-  _FuriganaPainter({
-    required this.text,
-    required this.base,
-    required this.maxWidth,
-    required this.color,
-    required this.scaler,
-    required this.revision,
-  });
-
-  final String text;
-
-  /// TextField 实际渲染的基准样式(字号可调),测量层必须同款。
-  final TextStyle base;
-
-  final double maxWidth;
-  final Color color;
-  final TextScaler scaler;
-
-  /// 翻译缓存版本(suggestions.transCacheRev):文本没变但缓存灌到了也要重绘。
-  final int revision;
-
-  static const _gap = 3.0; // 基线到译文顶的间距
+  bool shouldRepaint(covariant _AnnotatedEditablePainter? old) {
+    if (old == null) return true;
+    return old._text != _text ||
+        !mapEquals(old._foldBodies, _foldBodies) ||
+        !mapEquals(old._foldIcons, _foldIcons) ||
+        old._iconColor != _iconColor ||
+        old._disabledIconColor != _disabledIconColor ||
+        old._foldTitleColor != _foldTitleColor ||
+        old._foldDisabledTitleColor != _foldDisabledTitleColor ||
+        old._base != _base ||
+        old._showTrans != _showTrans ||
+        old._showWeightWash != _showWeightWash ||
+        old._pal != _pal ||
+        old._sdWash != _sdWash ||
+        old._disabledWash != _disabledWash ||
+        old._transColor != _transColor ||
+        old._revision != _revision;
+  }
 
   @override
-  void paint(Canvas canvas, Size size) {
-    if (text.isEmpty || maxWidth <= 0) return;
+  void paint(Canvas canvas, Size size, RenderEditable renderEditable) {
+    final activeText = renderEditable.text?.toPlainText() ?? '';
+    if (activeText.isEmpty || size.width <= 0) return;
 
-    final layout = TextPainter(
-      // measureSpan:与 TextField 同款字号 + 宽度补偿 + 折叠隐藏,布局同构
-      text: measureSpan(text, scaler, base: base),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-      textHeightBehavior: _kEvenLeading,
-      maxLines: null,
-    )..layout(maxWidth: maxWidth);
+    final scaler = renderEditable.textScaler;
 
-    final lines = layout.computeLineMetrics();
-    if (lines.isEmpty) {
-      layout.dispose();
-      return;
+    // 1. 折叠底纹与图标
+    final refs = parseFoldRefs(activeText, _foldBodies);
+    if (refs.isNotEmpty) {
+      final foldPaint = Paint();
+      for (final r0 in refs) {
+        final disabled = foldBodyDisabled(_foldBodies[r0.name]!);
+        foldPaint.color = disabled ? _foldDisabledTitleColor : _foldTitleColor;
+        final (a, b) = r0.titleRange;
+        for (final box in renderEditable.getBoxesForSelection(
+          TextSelection(baseOffset: a, extentOffset: b),
+        )) {
+          final r = box.toRect();
+          if (r.width <= 0.5) continue;
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTRB(
+                r.left - 3,
+                r.top - 1.5,
+                r.right + 3,
+                r.bottom + 1.5,
+              ),
+              const Radius.circular(5),
+            ),
+            foldPaint,
+          );
+        }
+        if (_foldIcons[r0.name] case final icon?) {
+          final cell = renderEditable
+              .getBoxesForSelection(
+                TextSelection(baseOffset: a + 1, extentOffset: a + 2),
+              )
+              .firstOrNull
+              ?.toRect();
+          if (cell == null || cell.width <= 0) continue;
+          final glyph = TextPainter(
+            text: TextSpan(
+              text: String.fromCharCode(icon.codePoint),
+              style: TextStyle(
+                fontFamily: icon.fontFamily,
+                package: icon.fontPackage,
+                fontSize: math.min(
+                  cell.width,
+                  scaler.scale(_base.fontSize ?? 16),
+                ),
+                height: 1,
+                color: disabled ? _disabledIconColor : _iconColor,
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          glyph.paint(
+            canvas,
+            cell.center - Offset(glyph.width / 2, glyph.height / 2),
+          );
+          glyph.dispose();
+        }
+      }
     }
-    final lineTops = <double>[];
-    var acc = 0.0;
-    for (final l in lines) {
-      lineTops.add(acc);
-      acc += l.height;
+
+    if (!_showWeightWash && !_showTrans) return;
+    final spans = <WeightSpan>[];
+    final toks = parseToks(
+      activeText,
+      weightSpans: _showWeightWash ? spans : null,
+    );
+
+    // 2. 权重底色与 SD/禁用词条叠层
+    if (_showWeightWash) {
+      final overlays = <(int, int, Color)>[];
+      final off = <(int, int)>[];
+      for (final t in toks) {
+        if (t.disabled) {
+          off.add((t.segStart, t.segEnd));
+          overlays.add((
+            t.segStart,
+            t.segEnd,
+            _disabledWash.withValues(alpha: .1),
+          ));
+          continue;
+        }
+        if (isSdWeightSeg(activeText.substring(t.segStart, t.segEnd))) {
+          overlays.add((t.segStart, t.segEnd, _sdWash.withValues(alpha: .16)));
+        }
+      }
+      if (spans.isNotEmpty || overlays.isNotEmpty) {
+        bool isOff(int a, int b) => off.any((r) => a >= r.$1 && b <= r.$2);
+        final spacing = _showTrans
+            ? tagExtraSpacing(activeText, scaler, base: _base)
+            : const <int, double>{};
+
+        void drawRange(int start, int end, Color color) {
+          if (end <= start) return;
+          final boxes = renderEditable.getBoxesForSelection(
+            TextSelection(baseOffset: start, extentOffset: end),
+          );
+          if (boxes.isEmpty) return;
+          final paint = Paint()..color = color;
+          final trim = spacing[end - 1] ?? 0.0;
+          for (var i = 0; i < boxes.length; i++) {
+            var r = boxes[i].toRect();
+            if (i == boxes.length - 1 && trim > 0) {
+              r = Rect.fromLTRB(
+                r.left,
+                r.top,
+                (r.right - trim).clamp(r.left, double.infinity),
+                r.bottom,
+              );
+            }
+            if (r.width <= 0) continue;
+            canvas.drawRRect(
+              RRect.fromRectAndRadius(
+                Rect.fromLTRB(
+                  r.left - 1,
+                  r.top - _vPad,
+                  r.right + 1,
+                  r.bottom + _vPad,
+                ),
+                _radius,
+              ),
+              paint,
+            );
+          }
+        }
+
+        for (final s in spans) {
+          if (isOff(s.start, s.end)) continue;
+          final c = _pal.weightWash(s.mult);
+          if (c != null) drawRange(s.start, s.end, c);
+        }
+        for (final (a, b, c) in overlays) {
+          drawRange(a, b, c);
+        }
+      }
     }
 
-    final transStyle = tagTranslationStyle(base).copyWith(color: color);
+    // 3. 译文注音：复用 RenderEditable 的词面盒子，按视觉行归组并用行底向下落位
+    if (!_showTrans) return;
+    final maxWidth = math.max(0.0, size.width - _kCaretMargin);
+    if (maxWidth <= 0) return;
+    final transStyle = tagTranslationStyle(_base).copyWith(color: _transColor);
 
-    // 收集(行号, 词左端, 译文, 排好版的画笔),按行从左到右画
-    final items = <(int, double, String, TextPainter)>[];
-    for (final tok in parseToks(text)) {
+    final rawItems =
+        <(double top, double bottom, double left, String tr, TextPainter tp)>[];
+    for (final tok in toks) {
       final tr = tok.trans;
       if (tr == null || tr.isEmpty || tok.nameEnd <= tok.nameStart) continue;
-
-      final boxes = layout.getBoxesForSelection(
+      final boxes = renderEditable.getBoxesForSelection(
         TextSelection(baseOffset: tok.nameStart, extentOffset: tok.nameEnd),
       );
       if (boxes.isEmpty) continue;
-
       final tp = TextPainter(
         text: TextSpan(text: tr, style: transStyle),
         textDirection: TextDirection.ltr,
         textScaler: scaler,
       )..layout();
-
-      // 跨行折断的词:首段右侧全是本词自己的延续(无邻居竞争地皮),
-      // 译文放得下就画首段(阅读起点);放不下(首段顶在行尾)才退到
-      // 带宽度预算的末段。单行词首末同段,无差。
       final b = (boxes.length == 1 || tp.width <= maxWidth - boxes.first.left)
           ? boxes.first
           : boxes.last;
-      final mid = (b.top + b.bottom) / 2;
-      var li = 0;
-      for (var i = 0; i < lines.length; i++) {
-        if (mid >= lineTops[i] && mid < lineTops[i] + lines[i].height) {
-          li = i;
-          break;
+      rawItems.add((b.top, b.bottom, b.left, tr, tp));
+    }
+    if (rawItems.isEmpty) return;
+
+    rawItems.sort((a, b) => a.$1.compareTo(b.$1));
+    final visualLines =
+        <
+          (
+            double lineBottom,
+            List<(double left, String tr, TextPainter tp)> row,
+          )
+        >[];
+    for (final item in rawItems) {
+      if (visualLines.isEmpty || item.$1 >= visualLines.last.$1 - 1.0) {
+        visualLines.add((item.$2, [(item.$3, item.$4, item.$5)]));
+      } else {
+        final prev = visualLines.last;
+        prev.$2.add((item.$3, item.$4, item.$5));
+        visualLines[visualLines.length - 1] = (
+          math.max(prev.$1, item.$2),
+          prev.$2,
+        );
+      }
+    }
+
+    for (final (lineBottom, row) in visualLines) {
+      row.sort((a, b) => a.$1.compareTo(b.$1));
+      var lastRight = double.negativeInfinity;
+      for (final (left, tr, tp0) in row) {
+        var tp = tp0;
+        var x = left;
+        if (x + tp.width > maxWidth) x = maxWidth - tp.width;
+        final floor = lastRight.isFinite ? lastRight + 6 : 0.0;
+        if (x < floor) x = floor;
+        if (x + tp.width > maxWidth) {
+          tp.dispose();
+          tp = TextPainter(
+            text: TextSpan(text: tr, style: transStyle),
+            textDirection: TextDirection.ltr,
+            textScaler: scaler,
+            maxLines: 1,
+            ellipsis: '…',
+          )..layout(maxWidth: (maxWidth - x).clamp(0.0, maxWidth));
         }
-      }
-      items.add((li, b.left, tr, tp));
-    }
-    items.sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2.compareTo(b.$2));
-
-    // 常规:左端钉词首,原样完整绘制。行尾/文本尾的长译文兜底:
-    // 先向左回夹到右边界,撞到同行前一条译文即止(防重叠),
-    // 仍放不下才尾部省略(只有这个物理极限场景才截)。
-    var lastLine = -1;
-    var lastRight = double.negativeInfinity;
-    for (final (li, left, tr, tp0) in items) {
-      if (li != lastLine) {
-        lastLine = li;
-        lastRight = double.negativeInfinity;
-      }
-      var tp = tp0;
-      var x = left;
-      if (x + tp.width > maxWidth) x = maxWidth - tp.width; // 行尾回夹
-      final floor = lastRight.isFinite ? lastRight + 6 : 0.0;
-      if (x < floor) x = floor; // 防重叠/防出左界
-      if (x + tp.width > maxWidth) {
+        tp.paint(canvas, Offset(x, lineBottom + _transGap));
+        lastRight = x + tp.width;
         tp.dispose();
-        tp = TextPainter(
-          text: TextSpan(text: tr, style: transStyle),
-          textDirection: TextDirection.ltr,
-          textScaler: scaler,
-          maxLines: 1,
-          ellipsis: '…',
-        )..layout(maxWidth: (maxWidth - x).clamp(0.0, maxWidth));
       }
-      tp.paint(canvas, Offset(x, lines[li].baseline + _gap));
-      lastRight = x + tp.width;
-      tp.dispose();
     }
-    layout.dispose();
   }
-
-  @override
-  bool shouldRepaint(covariant _FuriganaPainter old) =>
-      old.text != text ||
-      old.base != base ||
-      old.scaler != scaler ||
-      old.maxWidth != maxWidth ||
-      old.color != color ||
-      old.revision != revision;
 }
