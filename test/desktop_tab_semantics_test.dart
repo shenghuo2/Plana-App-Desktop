@@ -19,6 +19,7 @@ import 'package:plana_app/main.dart';
 // finders alone cannot see disconnected nodes in an incremental update.
 class _TraversalBinding extends AutomatedTestWidgetsFlutterBinding {
   final children = <int, List<int>>{};
+  final hitChildren = <int, List<int>>{};
   final errors = <String>[];
   String phase = 'startup';
 
@@ -26,9 +27,10 @@ class _TraversalBinding extends AutomatedTestWidgetsFlutterBinding {
   ui.SemanticsUpdateBuilder createSemanticsUpdateBuilder() =>
       _TraversalBuilder(super.createSemanticsUpdateBuilder(), this);
 
-  void check(Map<int, List<int>> batch) {
-    if (batch.isEmpty) return;
+  void check(Map<int, List<int>> batch, Map<int, List<int>> hitBatch) {
+    if (batch.isEmpty && hitBatch.isEmpty) return;
     children.addAll(batch);
+    hitChildren.addAll(hitBatch);
     final reachable = <int>{};
     final todo = [0];
     while (todo.isNotEmpty) {
@@ -46,7 +48,22 @@ class _TraversalBinding extends AutomatedTestWidgetsFlutterBinding {
     }
     final detached = batch.keys.where((id) => !reachable.contains(id));
     if (detached.isNotEmpty) errors.add('$phase: detached updates $detached');
+    for (final entry in hitBatch.entries) {
+      final allowed = (children[entry.key] ?? const <int>[]).toSet();
+      final seen = <int>{};
+      for (final hit in entry.value) {
+        if (!allowed.contains(hit)) {
+          errors.add(
+            '$phase: node ${entry.key} hitTest references unconnected node $hit',
+          );
+        }
+        if (!seen.add(hit)) {
+          errors.add('$phase: node ${entry.key} hitTest duplicates node $hit');
+        }
+      }
+    }
     children.removeWhere((id, _) => !reachable.contains(id));
+    hitChildren.removeWhere((id, _) => !reachable.contains(id));
   }
 }
 
@@ -58,13 +75,16 @@ class _TraversalBuilder implements ui.SemanticsUpdateBuilder {
   final ui.SemanticsUpdateBuilder delegate;
   final _TraversalBinding binding;
   final _batch = <int, List<int>>{};
+  final _hitBatch = <int, List<int>>{};
 
-  // Forward all SDK metadata untouched while observing only traversal edges.
+  // Forward all SDK metadata untouched while observing traversal and hit-test edges.
   @override
   dynamic noSuchMethod(Invocation call) {
     if (call.memberName != #updateNode) return super.noSuchMethod(call);
     final args = call.namedArguments;
-    _batch[args[#id] as int] = args[#childrenInTraversalOrder] as List<int>;
+    final id = args[#id] as int;
+    _batch[id] = args[#childrenInTraversalOrder] as List<int>;
+    _hitBatch[id] = args[#childrenInHitTestOrder] as List<int>;
     return Function.apply(delegate.updateNode, call.positionalArguments, args);
   }
 
@@ -83,7 +103,7 @@ class _TraversalBuilder implements ui.SemanticsUpdateBuilder {
 
   @override
   ui.SemanticsUpdate build() {
-    binding.check(_batch);
+    binding.check(_batch, _hitBatch);
     return delegate.build();
   }
 }
@@ -121,6 +141,7 @@ void main() {
     );
 
     binding.children.clear();
+    binding.hitChildren.clear();
     binding.errors.clear();
     await frame(false, '等待');
     final child = tester.getSemantics(find.byKey(childKey)).id;
@@ -144,6 +165,7 @@ void main() {
       'gallery to creation keeps Windows traversal connected ($total images)',
       (tester) async {
         binding.children.clear();
+        binding.hitChildren.clear();
         binding.errors.clear();
         binding.phase = 'mount';
         tester.view.devicePixelRatio = 1;
@@ -237,7 +259,10 @@ void main() {
           await tester.pump(const Duration(seconds: 2));
         }
       },
-      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      variant: TargetPlatformVariant({
+        TargetPlatform.windows,
+        TargetPlatform.macOS,
+      }),
     );
   }
 }

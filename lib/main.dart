@@ -38,6 +38,9 @@ Future<void> main() async {
   if (Platform.isWindows) {
     PlanaWindowsBinding();
     await windowsDiagnostics.initialize();
+  } else if (Platform.isMacOS || Platform.isLinux) {
+    PlanaDesktopBinding();
+    RuntimeDiagnostics.initialize();
   } else {
     WidgetsFlutterBinding.ensureInitialized();
     RuntimeDiagnostics.initialize();
