@@ -79,12 +79,12 @@ class _DesktopGalleryBrowserState extends ConsumerState<DesktopGalleryBrowser>
     final store = ref.read(albumsProvider.notifier);
     try {
       if (!await store.reorderVisible(before, after) || !mounted) return;
-      final albums = ref.read(albumsProvider).albums;
-      final index = albums.indexWhere((a) => a.id == id);
+      final albums = ref.read(albumsProvider);
+      final index = albums.overviewOrder.indexOf(id);
       if (index < 0) return;
       hintSnack(
         context,
-        context.l10n.galleryMovedTo(albums[index].name, index + 1),
+        context.l10n.galleryMovedTo(_galleryName(albums, id), index + 2),
         icon: Icons.open_with,
         atBottom: true,
         actionLabel: context.l10n.undo,
@@ -112,6 +112,9 @@ class _DesktopGalleryBrowserState extends ConsumerState<DesktopGalleryBrowser>
     });
     _open(id);
   }
+
+  String _galleryName(AlbumsData data, String? id) =>
+      data.name(id, context.l10n);
 
   Future<void> _pickDate() async {
     final overlay =
@@ -144,7 +147,7 @@ class _DesktopGalleryBrowserState extends ConsumerState<DesktopGalleryBrowser>
         albums.album(location.albumId)?.name ??
         (isDailyAlbum(location.albumId)
             ? location.albumId!.substring(4)
-            : albums.name(location.albumId));
+            : _galleryName(albums, location.albumId));
     if (!location.overview) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
@@ -207,17 +210,19 @@ class _DesktopGalleryBrowserState extends ConsumerState<DesktopGalleryBrowser>
           ..addAll(albums.ofImage(image.id));
       }
     }
+    final byAlbumId = {for (final album in albums.albums) album.id: album};
     final entries = [
       (
         id: null,
-        name: context.l10n.desktopAllImages,
+        name: _galleryName(albums, null),
         createdAt: all.firstOrNull?.createdAt ?? 0,
       ),
-      (id: favoritesId, name: context.l10n.favorites, createdAt: 0),
-      (id: savedGalleryId, name: context.l10n.statusSaved, createdAt: 0),
-      for (final album in albums.albums)
-        (id: album.id, name: album.name, createdAt: album.createdAt),
-      (id: trashId, name: context.l10n.trashName, createdAt: 0),
+      for (final id in albums.overviewOrder)
+        (
+          id: id,
+          name: byAlbumId[id]?.name ?? _galleryName(albums, id),
+          createdAt: byAlbumId[id]?.createdAt ?? 0,
+        ),
     ];
     final libraries = entries.where((entry) {
       if (isFixedGallery(entry.id)) return true;
@@ -250,7 +255,7 @@ class _DesktopGalleryBrowserState extends ConsumerState<DesktopGalleryBrowser>
               Row(
                 children: [
                   Text(
-                    l10nNow.gallery,
+                    context.l10n.gallery,
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
@@ -299,11 +304,11 @@ class _DesktopGalleryBrowserState extends ConsumerState<DesktopGalleryBrowser>
                         decoration: InputDecoration(
                           isDense: true,
                           prefixIcon: const Icon(Icons.search, size: 18),
-                          hintText: l10nNow.desktopSearchGalleries,
+                          hintText: context.l10n.desktopSearchGalleries,
                           suffixIcon: _search.text.isEmpty
                               ? null
                               : IconButton(
-                                  tooltip: l10nNow.desktopClearSearchLabel,
+                                  tooltip: context.l10n.desktopClearSearchLabel,
                                   onPressed: () => setState(_search.clear),
                                   icon: const Icon(Icons.close, size: 17),
                                 ),
@@ -321,7 +326,9 @@ class _DesktopGalleryBrowserState extends ConsumerState<DesktopGalleryBrowser>
                             key: const ValueKey('desktop-gallery-date'),
                             onPressed: _pickDate,
                             icon: Icons.calendar_month_outlined,
-                            label: _date.active ? _date.label(now) : '全部时间',
+                            label: _date.active
+                                ? _date.label(now)
+                                : context.l10n.allTimeUi,
                             active: _date.active,
                             dropdown: true,
                           ),
@@ -331,7 +338,7 @@ class _DesktopGalleryBrowserState extends ConsumerState<DesktopGalleryBrowser>
                           key: const ValueKey('desktop-gallery-create'),
                           onPressed: _createAlbum,
                           icon: Icons.create_new_folder_outlined,
-                          label: l10nNow.desktopNewGallery,
+                          label: context.l10n.desktopNewGallery,
                         ),
                       ],
                     ),
@@ -345,7 +352,7 @@ class _DesktopGalleryBrowserState extends ConsumerState<DesktopGalleryBrowser>
                 child: libraries.isEmpty
                     ? Center(
                         child: Text(
-                          l10nNow.desktopNoMatchingGalleries,
+                          context.l10n.desktopNoMatchingGalleries,
                           style: TextStyle(color: context.scheme.outline),
                         ),
                       )

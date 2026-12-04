@@ -48,9 +48,9 @@ void main() {
   test(
     'failed settings write retains preset and blocks exit until retry succeeds',
     () async {
-      final existing = File('${root.path}/settings.json');
-      if (await existing.exists()) await existing.delete();
-      final blocker = Directory('${root.path}/settings.json');
+      final settings = File('${root.path}/settings.json');
+      if (await settings.exists()) await settings.delete();
+      final blocker = Directory(settings.path);
       await blocker.create();
       await expectLater(
         c.read(resPresetsProvider.notifier).add(832, 1024),

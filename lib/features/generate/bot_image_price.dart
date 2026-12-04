@@ -5,24 +5,26 @@ import '../../core/net/anlas_provider.dart';
 import '../../l10n/l10n.dart';
 import 'models.dart';
 
-/// Bot image quotes use yuan per image. Direct keys and shared-pool Anlas
-/// estimates keep their own calculation and billing units.
-class BotImagePrice {
-  const BotImagePrice(this.yuan) : status = null;
-  const BotImagePrice.unavailable(this.status) : yuan = null;
-  final double? yuan;
-  final String? status;
+enum _QuoteStatus { loading, unavailable, relayUnavailable, relayDisabled }
 
-  bool get free => yuan == 0;
-  String get label =>
-      status ?? (free ? l10nNow.free : '${formatRelayPrice(yuan!)}/张');
-  String forCount(int n) => yuan == null || free || n <= 1
-      ? label
-      : '$label · 共 ${formatRelayPrice(yuan! * n)}';
+/// Relay billing status for the wallet tooltip and the unlimited-loop confirmation.
+class BotImagePrice {
+  const BotImagePrice(this.yuan) : _status = null;
+  const BotImagePrice._unavailable(this._status) : yuan = null;
+  final double? yuan;
+  final _QuoteStatus? _status;
+
+  String? statusLabel(AppLocalizations l) => switch (_status) {
+    _QuoteStatus.loading => l.promptTokenPriceQuery,
+    _QuoteStatus.unavailable => l.noQuote,
+    _QuoteStatus.relayUnavailable => l.relayUnavailableUi,
+    _QuoteStatus.relayDisabled => l.relayDisabledUi,
+    null => null,
+  };
 }
 
-String formatRelayPrice(double price) {
-  if (price == 0) return l10nNow.free;
+String formatRelayPrice(double price, AppLocalizations l) {
+  if (price == 0) return l.free;
   // The service also quotes fractions of a fen.
   final fen = price * 100;
   final digits = (fen - fen.round()).abs() > 1e-8 ? 3 : 2;
@@ -38,15 +40,17 @@ final botImagePriceProvider = Provider.autoDispose
       final response = ref.watch(naiQuotaProvider);
       final quota = response.asData?.value;
       if (quota == null) {
-        return BotImagePrice.unavailable(
-          response.isLoading ? '查询价格…' : '价格暂不可用',
+        return BotImagePrice._unavailable(
+          response.isLoading ? _QuoteStatus.loading : _QuoteStatus.unavailable,
         );
       }
       if (!quota.relayOnly) return null;
       if (!quota.relayAvailable) {
-        return const BotImagePrice.unavailable('中转不可用');
+        return const BotImagePrice._unavailable(_QuoteStatus.relayUnavailable);
       }
-      if (!quota.relayEnabled) return const BotImagePrice.unavailable('中转未启用');
+      if (!quota.relayEnabled) {
+        return const BotImagePrice._unavailable(_QuoteStatus.relayDisabled);
+      }
       final price = isNai5Model(model)
           ? quota.relayPrice
           : model.startsWith('NAI 4.5')

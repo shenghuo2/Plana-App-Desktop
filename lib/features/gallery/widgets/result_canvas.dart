@@ -1,4 +1,4 @@
-import '../../generate/bot_image_price.dart';
+import '../../generate/widgets/generation_cost_pill.dart';
 import '../albums/album_state.dart';
 import '../albums/album_models.dart';
 import '../albums/album_ui.dart';
@@ -24,8 +24,10 @@ import '../../generate/gen_modules.dart';
 import '../../generate/generation_controller.dart';
 import '../../generate/models.dart';
 import '../../generate/cost.dart' show estimateInpaintCost;
+import '../../generate/vibe_encoder.dart'
+    show vibeEncodeFeeKey, vibeEncodeFeeProvider;
 import '../../generate/widgets/common.dart'
-    show ParamSlider, hintSnack, sharedAxisRoute;
+    show ParamSlider, hintSnack, measureText, sharedAxisRoute;
 import '../../import/import_panel.dart';
 import '../../inpaint/inpaint_overlay.dart';
 import '../../inpaint/inpaint_comparison.dart';
@@ -47,6 +49,14 @@ import '../upscale_model.dart';
 import '../super_resolution.dart';
 import 'save_sheet.dart';
 import '../../../l10n/l10n.dart';
+
+/// 数值倍率走图生图的发送尺寸对齐，Max 的结果尺寸由服务端决定。
+({int w, int h}) _redrawOutputSize(int w, int h, EnhanceScale scale) {
+  final target = enhanceTargetSize(w, h, scale);
+  return scale == EnhanceScale.max
+      ? target
+      : img2imgResolution(target.w, target.h);
+}
 
 /// 持久大图层:有字节 → `Image.memory`(gaplessPlayback);否则画一个目标尺寸的空画框。
 /// 生成/查看全程复用同一个 Image widget,借 gaplessPlayback 桥接逐帧预览与终图,消除切换闪烁。
@@ -99,7 +109,7 @@ class GalleryImageLayer extends StatelessWidget {
                   gaplessPlayback: true,
                   errorBuilder: (_, _, _) => Center(
                     child: Tooltip(
-                      message: l10nNow.desktopCouldNotReadImage,
+                      message: context.l10n.desktopCouldNotReadImage,
                       child: const Icon(Icons.broken_image_outlined),
                     ),
                   ),
@@ -279,12 +289,12 @@ class ProgressPill extends StatelessWidget {
   ///
   /// ⚠ 判据是 [GenStatus.sampling] 而不是「进度条有没有值」:准备阶段现在也
   /// 能借「拉 LoRA」的百分比画出条来,按有没有值判会在那几分钟里显示「0/0」。
-  static String _label(GenStatus status) {
+  static String _label(BuildContext context, GenStatus status) {
     if (status.sampling && status.step < status.total) {
       return '${status.step}/${status.total}';
     }
     return status.note ??
-        (status.sampling ? l10nNow.finishing : l10nNow.preparing);
+        (status.sampling ? context.l10n.finishing : context.l10n.preparing);
   }
 
   /// 胶囊那一套配套的数。**别单独动其中一个** —— 它们互相定死了:
@@ -344,7 +354,7 @@ class ProgressPill extends StatelessWidget {
             // 采样**跑满之后**还有一段(VAE 解码 / 存盘 / 跨境取图),那时
             // `36/36` 已经没有信息量了 —— 有阶段文案就换成文案,否则用户
             // 盯着一条满进度条不知道还在等什么。
-            _label(status),
+            _label(context, status),
             // ⚠ 这行**会出现中文**(「加载模型」「取图中」「准备 LoRA」),
             // 所以不能走 mono():等宽字体里没有中文字,中文会掉到系统的 CJK
             // 回退上,和同一行里的等宽拉丁字母长得不像一家。
@@ -440,6 +450,21 @@ class RailCollapsedNotifier extends Notifier<bool> {
 }
 
 enum CanvasActionBar { top, bottom, comparison }
+
+class _CanvasTool {
+  const _CanvasTool(
+    this.id,
+    this.icon,
+    this.label,
+    this.onPressed, {
+    this.tooltip,
+  });
+
+  final String id, label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final String? tooltip;
+}
 
 class ResultActions extends ConsumerStatefulWidget {
   const ResultActions({
@@ -553,7 +578,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
               style: actionStyle,
               onPressed: () => _import(context, ref),
               icon: const Icon(Icons.input, size: 18),
-              label: Text(l10nNow.desktopImportIntoCreate),
+              label: Text(context.l10n.desktopImportIntoCreate),
             ),
             ImageRemoteAction(
               result: widget.result,
@@ -568,7 +593,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
               style: actionStyle,
               onPressed: () => _inpaint(context, ref),
               icon: const Icon(Icons.brush_outlined, size: 17),
-              label: Text(l10nNow.inpaint),
+              label: Text(context.l10n.inpaint),
             ),
             OutlinedButton.icon(
               key: const ValueKey('desktop-image-upscale'),
@@ -581,7 +606,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
                     )
                   : null,
               icon: const Icon(Icons.open_in_full, size: 17),
-              label: Text(l10nNow.img2imgUpscale),
+              label: Text(context.l10n.img2imgUpscale),
             ),
           ),
           const SizedBox(height: 8),
@@ -599,14 +624,14 @@ class _ActionRailState extends ConsumerState<ResultActions> {
                       )
                     : null,
                 icon: const Icon(Icons.photo_size_select_large, size: 17),
-                label: Text(l10nNow.upscaleResolution),
+                label: Text(context.l10n.upscaleResolution),
               ),
             ),
             OutlinedButton.icon(
               style: actionStyle,
               onPressed: () => _download(context, ref),
               icon: const Icon(Icons.download_outlined, size: 17),
-              label: Text(l10nNow.save),
+              label: Text(context.l10n.save),
             ),
           ),
         ],
@@ -648,19 +673,19 @@ class _ActionRailState extends ConsumerState<ResultActions> {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           _RailButton(
-                            label: l10nNow.inpaint,
+                            label: context.l10n.inpaint,
                             icon: Icons.brush,
                             onTap: () => _inpaint(context, ref),
                           ),
                           const SizedBox(height: 10),
                           _RailButton(
-                            label: l10nNow.upscale,
+                            label: context.l10n.upscale,
                             icon: Icons.open_in_full,
                             onTap: () => _upscale(context, ref),
                           ),
                           const SizedBox(height: 10),
                           _RailButton(
-                            label: result.saved ? '已保存' : l10nNow.save,
+                            label: result.saved ? '已保存' : context.l10n.save,
                             icon: result.saved
                                 ? Icons.download_done
                                 : Icons.download,
@@ -669,7 +694,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
                           ),
                           const SizedBox(height: 10),
                           _RailButton(
-                            label: l10nNow.importLabel,
+                            label: context.l10n.importLabel,
                             icon: Icons.input,
                             onTap: () => _import(context, ref),
                           ),
@@ -693,7 +718,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
                 // 只有重绘产物才有「之前」可看;源图被删了也不给(取不到字节)。
                 if (result.hasInpaintComparison) ...[
                   _RailButton(
-                    label: l10nNow.desktopOriginal,
+                    label: context.l10n.desktopOriginal,
                     icon: Icons.compare,
                     onHold: _compare,
                     onTap: () {},
@@ -701,7 +726,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
                   const SizedBox(width: 10),
                 ],
                 _RailButton(
-                  label: l10nNow.regenerate,
+                  label: context.l10n.regenerate,
                   icon: Icons.refresh,
                   primary: true,
                   onTap: () => _regenerate(context, ref),
@@ -767,83 +792,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
     final actions = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: top
-          ? Center(
-              child: Wrap(
-                key: const ValueKey('canvas-primary-tools'),
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 2,
-                runSpacing: 2,
-                children: [
-                  TextButton.icon(
-                    key: const ValueKey('canvas-inpaint'),
-                    style: style,
-                    onPressed: canAct ? () => _inpaint(context, ref) : null,
-                    icon: const Icon(Icons.brush_outlined, size: 17),
-                    label: Text(l10nNow.inpaint),
-                  ),
-                  TextButton.icon(
-                    key: const ValueKey('canvas-upscale'),
-                    style: style,
-                    onPressed: canAct && !_upscaling
-                        ? () => _upscale(
-                            context,
-                            ref,
-                            requestedMethod: UpscaleMethod.redraw,
-                          )
-                        : null,
-                    icon: const Icon(Icons.open_in_full, size: 17),
-                    label: Text(l10nNow.img2imgUpscale),
-                  ),
-                  Tooltip(
-                    message: _superResolutionTooltip,
-                    child: TextButton.icon(
-                      key: const ValueKey('canvas-super-resolution'),
-                      style: style,
-                      onPressed: canAct && !_upscaling
-                          ? () => _upscale(
-                              context,
-                              ref,
-                              requestedMethod: UpscaleMethod.naiV5,
-                            )
-                          : null,
-                      icon: const Icon(Icons.photo_size_select_large, size: 17),
-                      label: Text(l10nNow.upscaleResolution),
-                    ),
-                  ),
-                  SizedBox(
-                    height: 18,
-                    child: VerticalDivider(
-                      width: 10,
-                      thickness: 1,
-                      color: scheme.outlineVariant.withValues(alpha: .8),
-                    ),
-                  ),
-                  TextButton.icon(
-                    key: const ValueKey('canvas-import'),
-                    style: style,
-                    onPressed: canAct ? () => _import(context, ref) : null,
-                    icon: const Icon(Icons.input, size: 17),
-                    label: Text(l10nNow.importLabel),
-                  ),
-                  TextButton.icon(
-                    key: const ValueKey('canvas-director-tools'),
-                    style: style,
-                    onPressed: canAct
-                        ? () => openDirectorTools(context, ref, result)
-                        : null,
-                    icon: const Icon(Icons.movie_filter_outlined, size: 17),
-                    label: Text(l10nNow.desktopDirectorTools),
-                  ),
-                  ImageRemoteAction(
-                    result: widget.result,
-                    enabled: canAct,
-                    style: style,
-                  ),
-                  _baseImageButton(style: style, enabled: canAct),
-                ],
-              ),
-            )
+          ? _canvasTopActions(canAct)
           : LayoutBuilder(
               builder: (context, bounds) {
                 final scale = MediaQuery.textScalerOf(context).scale(1);
@@ -851,7 +800,13 @@ class _ActionRailState extends ConsumerState<ResultActions> {
                 final hasTemporaryActions =
                     temporary != null && widget.result != null;
                 final compact =
-                    bounds.maxWidth < (hasTemporaryActions ? 640 : 550) * scale;
+                    bounds.maxWidth <
+                    (widget.temporaryBatchMenu != null
+                            ? 760
+                            : hasTemporaryActions
+                            ? 640
+                            : 550) *
+                        scale;
                 final toolStyle = capsuleStyle.copyWith(
                   padding: const WidgetStatePropertyAll(
                     EdgeInsets.symmetric(horizontal: 8),
@@ -890,8 +845,9 @@ class _ActionRailState extends ConsumerState<ResultActions> {
                       ),
                     ],
                     Tooltip(
-                      message:
-                          l10nNow.desktopSaveToTheSelectedFolderRightClickOr,
+                      message: context
+                          .l10n
+                          .desktopSaveToTheSelectedFolderRightClickOr,
                       child: GestureDetector(
                         onSecondaryTap: canAct
                             ? () => _openSaveSheet(context, ref)
@@ -911,7 +867,11 @@ class _ActionRailState extends ConsumerState<ResultActions> {
                               const Icon(Icons.download_outlined, size: 17),
                               if (!compact) ...[
                                 const SizedBox(width: 4),
-                                Text(_saving ? '保存中' : '保存'),
+                                Text(
+                                  _saving
+                                      ? context.l10n.jobSaving
+                                      : context.l10n.save,
+                                ),
                               ],
                             ],
                           ),
@@ -921,8 +881,8 @@ class _ActionRailState extends ConsumerState<ResultActions> {
                     SizedBox(width: compact ? 2 : 5),
                     Tooltip(
                       message: directory == null
-                          ? '选择保存文件夹'
-                          : '保存到：$directory\n点击更换文件夹',
+                          ? context.l10n.chooseSaveFolder
+                          : '${context.l10n.saveFolderStatus(directory)}\n${context.l10n.clickFolderHint}',
                       child: TextButton(
                         key: const ValueKey('canvas-save-folder'),
                         style: toolStyle,
@@ -939,7 +899,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
                     ),
                     SizedBox(width: compact ? 2 : 5),
                     Tooltip(
-                      message: l10nNow.desktopCopyImage,
+                      message: context.l10n.desktopCopyImage,
                       child: TextButton(
                         key: const ValueKey('canvas-copy-image'),
                         style: toolStyle,
@@ -952,8 +912,8 @@ class _ActionRailState extends ConsumerState<ResultActions> {
                     const SizedBox(width: 4),
                     Tooltip(
                       message: widget.result?.operation != null
-                          ? '继续处理'
-                          : '重新生成',
+                          ? context.l10n.continueProcessing
+                          : context.l10n.regenerate,
                       child: FilledButton(
                         key: const ValueKey('canvas-regenerate'),
                         style: FilledButton.styleFrom(
@@ -985,8 +945,8 @@ class _ActionRailState extends ConsumerState<ResultActions> {
                               const SizedBox(width: 4),
                               Text(
                                 widget.result?.operation != null
-                                    ? '继续处理'
-                                    : '重新生成',
+                                    ? context.l10n.continueProcessing
+                                    : context.l10n.regenerate,
                               ),
                             ],
                           ],
@@ -999,14 +959,17 @@ class _ActionRailState extends ConsumerState<ResultActions> {
                     ? TemporaryFilmActions(
                         canvas: temporary,
                         image: result,
-                        compactZip: bounds.maxWidth < 490 * scale,
+                        compactZip:
+                            bounds.maxWidth <
+                            (widget.temporaryBatchMenu == null ? 490 : 570) *
+                                scale,
                         batchMenu: widget.temporaryBatchMenu,
                         builder: toolbar,
                       )
                     : toolbar(null, null);
                 final minWidth =
                     (hasTemporaryActions
-                        ? (widget.temporaryBatchMenu == null ? 400 : 430)
+                        ? (widget.temporaryBatchMenu == null ? 400 : 530)
                         : 346) *
                     scale;
                 if (bounds.maxWidth >= minWidth) return row;
@@ -1042,20 +1005,128 @@ class _ActionRailState extends ConsumerState<ResultActions> {
     );
   }
 
-  Widget _baseImageButton({required ButtonStyle style, required bool enabled}) {
+  Widget _canvasTopActions(bool canAct) {
+    final l = context.l10n;
     final model = ref.watch(generateProvider.select((s) => s.params.model));
     final supported = providerOfModel(model) == GenProvider.nai;
-    return Tooltip(
-      message: supported ? '将当前图片放入图生图' : '当前模型不支持图生图',
-      child: TextButton.icon(
-        key: const ValueKey('canvas-use-base'),
-        style: style,
-        onPressed: enabled && supported && !_settingBaseImage
-            ? _useAsBaseImage
-            : null,
-        icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
-        label: Text(_settingBaseImage ? '正在载入' : '用作基础图像'),
+    final baseHint = _settingBaseImage
+        ? l.loadingImageUi
+        : supported
+        ? l.useImageAsInput
+        : l.noImg2img;
+    final tools = [
+      _CanvasTool(
+        'inpaint',
+        Icons.brush_outlined,
+        l.inpaint,
+        canAct ? () => _inpaint(context, ref) : null,
       ),
+      _CanvasTool(
+        'upscale',
+        Icons.open_in_full,
+        l.img2imgUpscale,
+        canAct && !_upscaling
+            ? () =>
+                  _upscale(context, ref, requestedMethod: UpscaleMethod.redraw)
+            : null,
+      ),
+      _CanvasTool(
+        'super-resolution',
+        Icons.photo_size_select_large,
+        l.upscaleResolution,
+        canAct && !_upscaling
+            ? () => _upscale(context, ref, requestedMethod: UpscaleMethod.naiV5)
+            : null,
+        tooltip: '${l.upscaleResolution}\n$_superResolutionTooltip',
+      ),
+      _CanvasTool(
+        'import',
+        Icons.input,
+        l.importLabel,
+        canAct ? () => _import(context, ref) : null,
+      ),
+      _CanvasTool(
+        'director-tools',
+        Icons.movie_filter_outlined,
+        l.canvasDirectorLabel,
+        canAct ? () => openDirectorTools(context, ref, result) : null,
+        tooltip: l.desktopDirectorTools,
+      ),
+      _CanvasTool(
+        'use-base',
+        Icons.add_photo_alternate_outlined,
+        _settingBaseImage ? l.loadingImageUi : l.canvasBaseImageLabel,
+        canAct && supported && !_settingBaseImage ? _useAsBaseImage : null,
+        tooltip: '${l.baseImageAction}\n$baseHint',
+      ),
+    ];
+    const padding = 8.0, iconSize = 18.0, labelGap = 6.0, spacing = 4.0;
+    final textStyle = context.texts.labelLarge!;
+    final remoteLabelWidth =
+        measureText(context, '远端上传', textStyle).ceilToDouble() +
+        2 * padding +
+        iconSize +
+        labelGap +
+        spacing;
+    final labeledWidth =
+        tools.fold<double>(
+          spacing * (tools.length - 1),
+          (width, tool) =>
+              width +
+              2 * padding +
+              iconSize +
+              labelGap +
+              measureText(context, tool.label, textStyle).ceilToDouble(),
+        ) +
+        remoteLabelWidth;
+    final style = TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: padding),
+      minimumSize: const Size(36, 36),
+      visualDensity: VisualDensity.standard,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: textStyle,
+    );
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final showLabels = bounds.maxWidth >= labeledWidth;
+        return Center(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              key: const ValueKey('canvas-primary-tools'),
+              mainAxisSize: MainAxisSize.min,
+              spacing: spacing,
+              children: [
+                for (final tool in tools) ...[
+                  if (tool.id == 'use-base')
+                    ImageRemoteAction(
+                      result: widget.result,
+                      enabled: canAct,
+                      style: style,
+                      showLabel: showLabels,
+                    ),
+                  Tooltip(
+                    message: tool.tooltip ?? tool.label,
+                    child: TextButton(
+                      key: ValueKey('canvas-${tool.id}'),
+                      style: style,
+                      onPressed: tool.onPressed,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: labelGap,
+                        children: [
+                          Icon(tool.icon, size: iconSize),
+                          if (showLabels) Text(tool.label, maxLines: 1),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -1073,7 +1144,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       if (!mounted || ref.read(canvasWorkspaceProvider).activeId != canvasId) {
         return;
       }
-      if (bytes == null) throw StateError('图片尚未就绪');
+      if (bytes == null) throw StateError(context.l10n.imageNotReady);
       final base = await prepareImg2ImgBase(bytes);
       if (!mounted || ref.read(canvasWorkspaceProvider).activeId != canvasId) {
         return;
@@ -1109,12 +1180,16 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       ref.read(desktopImg2ImgRevealProvider.notifier).request();
       hintSnack(
         context,
-        l10nNow.desktopCurrentImageSetAsTheBaseImage,
+        context.l10n.desktopCurrentImageSetAsTheBaseImage,
         icon: Icons.image_outlined,
       );
     } catch (error) {
       if (mounted) {
-        hintSnack(context, '基础图像载入失败：$error', icon: Icons.error_outline);
+        hintSnack(
+          context,
+          context.l10n.galleryBaseLoadFailed(error.toString()),
+          icon: Icons.error_outline,
+        );
       }
     } finally {
       if (mounted) setState(() => _settingBaseImage = false);
@@ -1127,7 +1202,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
     try {
       final previous = ref.read(desktopSaveDirectoryProvider);
       final directory = await FilePicker.platform.getDirectoryPath(
-        dialogTitle: '选择作品保存文件夹',
+        dialogTitle: context.l10n.chooseAssetName,
         initialDirectory: previous,
       );
       if (!mounted || directory == null) return null;
@@ -1135,7 +1210,11 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       return directory;
     } catch (error) {
       if (mounted) {
-        hintSnack(context, '文件夹选择失败：$error', icon: Icons.error_outline);
+        hintSnack(
+          context,
+          context.l10n.galleryFolderFailed(error.toString()),
+          icon: Icons.error_outline,
+        );
       }
       return null;
     } finally {
@@ -1160,7 +1239,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
           image.bytes ??
           await ref.read(appStoresProvider).gallery.readImage(image.id);
       if (!context.mounted) return;
-      if (bytes == null) throw StateError('图片尚未就绪');
+      if (bytes == null) throw StateError(context.l10n.imageNotReady);
       await temporary.checkExportDirectory(directory);
       final file = await saveDesktopImage(
         directory: directory,
@@ -1172,13 +1251,17 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       if (context.mounted) {
         hintSnack(
           context,
-          '已保存到 ${file.path}',
+          context.l10n.savedToNamed(file.path),
           icon: Icons.check_circle_outline,
         );
       }
     } catch (error) {
       if (context.mounted) {
-        hintSnack(context, '保存失败：$error', icon: Icons.error_outline);
+        hintSnack(
+          context,
+          context.l10n.saveFailedWith(error.toString()),
+          icon: Icons.error_outline,
+        );
       }
     } finally {
       release();
@@ -1187,7 +1270,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
   }
 
   Widget _oldButton({required bool enabled}) => Tooltip(
-    message: l10nNow.desktopHoldToSeeTheMaskedAreaBeforeInpainting,
+    message: context.l10n.desktopHoldToSeeTheMaskedAreaBeforeInpainting,
     child: Focus(
       focusNode: _compareFocus,
       onFocusChange: (focused) {
@@ -1223,7 +1306,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
           child: Semantics(
             button: true,
             enabled: enabled,
-            label: l10nNow.desktopHoldToSeeTheOriginalInpaintArea,
+            label: context.l10n.desktopHoldToSeeTheOriginalInpaintArea,
             child: Container(
               height: 34,
               padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -1239,7 +1322,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
                   Icon(Icons.compare, size: 17, color: context.scheme.primary),
                   const SizedBox(width: 4),
                   Text(
-                    l10nNow.desktopOriginal,
+                    context.l10n.desktopOriginal,
                     style: TextStyle(color: context.scheme.primary),
                   ),
                 ],
@@ -1289,7 +1372,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       if (bytes == null) {
         hintSnack(
           context,
-          l10nNow.desktopNoOriginalInpaintDataIsAvailableForThis,
+          context.l10n.desktopNoOriginalInpaintDataIsAvailableForThis,
         );
         return;
       }
@@ -1300,7 +1383,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       if (mounted && active()) {
         hintSnack(
           context,
-          l10nNow.desktopCouldNotReadThisImageSOriginalInpaint,
+          context.l10n.desktopCouldNotReadThisImageSOriginalInpaint,
         );
       }
     }
@@ -1368,8 +1451,8 @@ class _ActionRailState extends ConsumerState<ResultActions> {
         ? null
         : naiV5UpscalePrice(image.width, image.height);
     return cost == null
-        ? '超分辨率：源图最多 3,145,728 像素'
-        : '固定 2× · $cost 点 · 保存到当前选定图库';
+        ? context.l10n.superSourceLimit
+        : context.l10n.superCostFolder(cost);
   }
 
   /// Desktop exposes two explicit actions. Mobile keeps its combined chooser.
@@ -1385,7 +1468,11 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       await _chooseUpscale(context, ref, requestedMethod);
     } catch (e) {
       if (context.mounted) {
-        hintSnack(context, '放大失败: $e', icon: Icons.error_outline);
+        hintSnack(
+          context,
+          context.l10n.upscaleFailed(e.toString()),
+          icon: Icons.error_outline,
+        );
       }
     } finally {
       if (mounted) setState(() => _upscaling = false);
@@ -1406,14 +1493,14 @@ class _ActionRailState extends ConsumerState<ResultActions> {
     final bytes = source.bytes ?? await store.readImage(source.id);
     if (!context.mounted) return;
     if (bytes == null || bytes.isEmpty) {
-      hintSnack(context, l10nNow.noPixelData, icon: Icons.error_outline);
+      hintSnack(context, context.l10n.noPixelData, icon: Icons.error_outline);
       return;
     }
     final w = source.width, h = source.height;
     if (w <= 0 || h <= 0) {
       hintSnack(
         context,
-        l10nNow.desktopInvalidImageDimensions,
+        context.l10n.desktopInvalidImageDimensions,
         icon: Icons.error_outline,
       );
       return;
@@ -1423,7 +1510,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       if (!naiV5Ok) {
         hintSnack(
           context,
-          '源图 $w×$h 超过 3,145,728 像素,超分不受理',
+          context.l10n.upscaleTooLarge(w, h),
           icon: Icons.error_outline,
         );
         return;
@@ -1461,8 +1548,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
         : isModalModel(curModel)
         ? context.l10n.redrawModelUnsupported(curModel)
         : scales.isEmpty
-        ? '源图 $w×$h 已超过图生图的 3,145,728 像素上限。'
-              '请使用超分前的原图或较小图片；下方设置仍可调整。'
+        ? context.l10n.galleryInputTooLarge(w, h)
         : null;
 
     // 1. 上次那套参数(不可用的方式/倍率就地回退,免得面板一开就是个死选项)。
@@ -1610,10 +1696,8 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       return;
     }
     final isMax = scale.factor == null;
-    final target = enhanceTargetSize(source.width, source.height, scale);
-    final t = isMax
-        ? (w: source.width, h: source.height)
-        : img2imgResolution(target.w, target.h);
+    final target = _redrawOutputSize(source.width, source.height, scale);
+    final t = isMax ? (w: source.width, h: source.height) : target;
     unawaited(
       ref
           .read(generationProvider.notifier)
@@ -1635,8 +1719,8 @@ class _ActionRailState extends ConsumerState<ResultActions> {
     hintSnack(
       context,
       isMax
-          ? '开始 Max 重绘 ≈${target.w}×${target.h} · ${input.params.model}'
-          : '开始 ${scale.label} 重绘 ${t.w}×${t.h} · ${input.params.model}',
+          ? context.l10n.redrawStartMax(target.w, target.h, input.params.model)
+          : context.l10n.redrawStart(scale.label, t.w, t.h, input.params.model),
       icon: Icons.auto_fix_high,
     );
   }
@@ -1661,8 +1745,9 @@ class _ActionRailState extends ConsumerState<ResultActions> {
     try {
       if (ref.read(desktopModeProvider)) {
         final settings = await ref.read(saveSettingsProvider.future);
+        if (!context.mounted) return;
         final path = await FilePicker.platform.saveFile(
-          dialogTitle: '保存作品',
+          dialogTitle: context.l10n.saveArtworkUi,
           fileName: 'plana_${image.seed}.${settings.format.name}',
           type: FileType.custom,
           allowedExtensions: [settings.format.name],
@@ -1676,7 +1761,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
         if (context.mounted) {
           hintSnack(
             context,
-            l10nNow.desktopImageSaved,
+            context.l10n.desktopImageSaved,
             icon: Icons.check_circle_outline,
           );
         }
@@ -1780,7 +1865,7 @@ Future<void> openResultImport(
       await ref.read(appStoresProvider).gallery.readImage(result.id);
   if (!context.mounted) return;
   if (bytes == null) {
-    hintSnack(context, l10nNow.imageNotReady, icon: Icons.hourglass_empty);
+    hintSnack(context, context.l10n.imageNotReady, icon: Icons.hourglass_empty);
     return;
   }
   await Navigator.of(context).push(
@@ -1922,7 +2007,7 @@ class _ResolutionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-    message: l10nNow.desktopImageResolution,
+    message: context.l10n.desktopImageResolution,
     child: DecoratedBox(
       decoration: BoxDecoration(
         color: const Color(0xB810141E),
@@ -1953,7 +2038,7 @@ class _SeedChip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Tooltip(
-      message: l10nNow.desktopApplyAndCopySeed,
+      message: context.l10n.desktopApplyAndCopySeed,
       child: Material(
         color: const Color(0xB810141E),
         shape: RoundedRectangleBorder(
@@ -1983,7 +2068,9 @@ class _SeedChip extends ConsumerWidget {
                   if (!context.mounted) return;
                   hintSnack(
                     context,
-                    copied ? '已应用并复制种子 $value' : '已应用种子 $value',
+                    copied
+                        ? context.l10n.seedAppliedCopiedUi(value)
+                        : context.l10n.seedAppliedUi(value),
                     icon: Icons.check,
                   );
                 },
@@ -2123,7 +2210,7 @@ class _UpscalePanelState extends ConsumerState<_UpscalePanel> {
   ({int w, int h}) get _target {
     final w = _w, h = _h;
     return switch (_method) {
-      UpscaleMethod.redraw => enhanceTargetSize(w, h, _s.enhanceScale),
+      UpscaleMethod.redraw => _redrawOutputSize(w, h, _s.enhanceScale),
       UpscaleMethod.naiV5 => naiV5UpscaleTargetSize(w, h),
     };
   }
@@ -2146,20 +2233,24 @@ class _UpscalePanelState extends ConsumerState<_UpscalePanel> {
     final input = widget.redrawInput;
     if (input == null) return null;
     final t = _target;
+    final encodeFee =
+        ref.watch(vibeEncodeFeeProvider(vibeEncodeFeeKey(input))).value ?? 0;
     return estimateInpaintCost(
-      input,
-      isOpus: ref.read(anlasProvider).value?.isOpus ?? false,
-      sendW: t.w,
-      sendH: t.h,
-      strength: _s.strength,
-      v5Charged: ref.read(v5ChargedProvider),
-    );
+          input,
+          isOpus: ref.watch(generationOpusProvider),
+          sendW: t.w,
+          sendH: t.h,
+          strength: _s.strength,
+          v5Charged: ref.watch(v5ChargedProvider),
+          inpaint: false,
+        ) +
+        encodeFee;
   }
 
   /// 超分那一句话说明(含价钱);尺寸不受理时说清为什么。
   String get _upscaleNote => _upscaleOk
-      ? 'V5 扩散超分 · 固定 2× · ${naiV5UpscalePrice(_w, _h)} 点'
-      : '源图 $_w×$_h 超过 3,145,728 像素,超分不受理';
+      ? context.l10n.upscaleNote(naiV5UpscalePrice(_w, _h)!)
+      : context.l10n.upscaleTooLarge(_w, _h);
 
   /// 当前倍率档在干什么。Max 档的尺寸是服务端定的,这里只能给估值。
   String get _scaleNote => switch (_s.enhanceScale) {
@@ -2175,7 +2266,7 @@ class _UpscalePanelState extends ConsumerState<_UpscalePanel> {
     final model = widget.redrawInput?.params.model;
     if (model == null) return null;
     if (!isNai5Model(model)) {
-      return 'Max 档只有 V5 有;当前模型是 $model,重绘也按它跑';
+      return context.l10n.maxOnlyV5(model);
     }
     // 官方阈值:源图像素要小于 0.8×上限才提供 Max
     return context.l10n.maxTooLarge(widget.width, widget.height);
@@ -2206,7 +2297,9 @@ class _UpscalePanelState extends ConsumerState<_UpscalePanel> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        widget.redrawOnly ? '图生图放大' : '放大',
+                        widget.redrawOnly
+                            ? context.l10n.img2imgUpscale
+                            : context.l10n.upscale,
                         style: context.texts.titleMedium!.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -2350,11 +2443,11 @@ class _UpscalePanelState extends ConsumerState<_UpscalePanel> {
           Expanded(
             child: _dropdown<EnhanceScale>(
               scheme,
-              label: l10nNow.scaleLabel,
+              label: context.l10n.scaleLabel,
               value: widget.redrawScales.contains(_s.enhanceScale)
                   ? _s.enhanceScale
                   : null,
-              disabledHint: '无可用倍率',
+              disabledHint: context.l10n.noMagnificationUi,
               items: [
                 for (final s in widget.redrawScales) (value: s, text: s.label),
               ],
@@ -2481,13 +2574,6 @@ class _UpscalePanelState extends ConsumerState<_UpscalePanel> {
   /// tertiaryContainer 的浅粉(角色计数、灵感「随机」徽章同款),
   /// 免费或算不出时才是中性半透明。
   Widget _cta(ColorScheme scheme, ({int w, int h}) t, int? cost) {
-    final input = widget.redrawInput;
-    final quote = _isRedraw && input != null && cost != null
-        ? ref.watch(botImagePriceProvider(input.params.model))
-        : null;
-    final paid = quote != null ? !quote.free : cost != null && cost > 0;
-    // 底色换了字色就得跟着换到配套那支;中性底那档才走按钮的 onPrimary。
-    final fg = paid ? scheme.onTertiaryContainer : scheme.onPrimary;
     return FilledButton(
       key: const ValueKey('upscale-confirm'),
       style: FilledButton.styleFrom(
@@ -2511,7 +2597,9 @@ class _UpscalePanelState extends ConsumerState<_UpscalePanel> {
             ),
             const SizedBox(width: 7),
             Text(
-              cost == null ? '当前图片不可放大' : '开始放大',
+              cost == null
+                  ? context.l10n.cannotEnlargeUi
+                  : context.l10n.startUpscale,
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
             ),
             if (cost != null) ...[
@@ -2527,33 +2615,20 @@ class _UpscalePanelState extends ConsumerState<_UpscalePanel> {
               ),
             ],
             const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: paid
-                    ? scheme.tertiaryContainer
-                    : scheme.onPrimary.withValues(alpha: .16),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (quote == null) ...[
-                    Icon(Icons.toll, size: 12, color: fg),
-                    const SizedBox(width: 3),
-                  ],
-                  Text(quote?.label ?? '${cost ?? '—'}', style: _pill(fg)),
-                ],
-              ),
-            ),
+            if (cost == null)
+              const Text('—')
+            else if (_isRedraw)
+              GenerationCostPill(
+                model: widget.redrawInput!.params.model,
+                cost: cost,
+              )
+            else
+              CostPill(cost: cost),
           ],
         ),
       ),
     );
   }
-
-  TextStyle _pill(Color fg) =>
-      TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg);
 }
 
 class _SaveAlbumChip extends ConsumerWidget {

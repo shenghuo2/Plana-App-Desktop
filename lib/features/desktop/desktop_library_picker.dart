@@ -5,7 +5,6 @@ import '../../core/theme/app_theme.dart';
 import '../../l10n/l10n.dart';
 import '../gallery/albums/album_state.dart';
 import '../gallery/albums/album_ui.dart' show AlbumCoverImage, showAlbumName;
-import '../gallery/albums/album_models.dart';
 import 'desktop_album_menu.dart';
 import '../gallery/temporary_gallery.dart';
 import '../gallery/temporary_gallery_state.dart';
@@ -80,11 +79,16 @@ class _DesktopLibraryPickerState extends ConsumerState<_DesktopLibraryPicker> {
       if (selection != null)
         (
           id: 'auto',
-          name: '按日期自动',
+          name: context.l10n.autoByDate,
           detail: selection.day,
           scope: 'day_${selection.day}',
         ),
-      (id: '', name: allPhotosName, detail: '查看所有图片', scope: null),
+      (
+        id: '',
+        name: albums.name(null, context.l10n),
+        detail: context.l10n.viewEveryImage,
+        scope: null,
+      ),
       if (widget.allowTemporary)
         (
           id: temporaryLibraryId,
@@ -93,7 +97,12 @@ class _DesktopLibraryPickerState extends ConsumerState<_DesktopLibraryPicker> {
           scope: temporaryLibraryId,
         ),
       for (final a in albums.albums)
-        (id: a.id, name: a.name, detail: '浏览并保存到这里', scope: a.id),
+        (
+          id: a.id,
+          name: a.name,
+          detail: context.l10n.browseSaveHere,
+          scope: a.id,
+        ),
     ];
     return Dialog(
       child: SizedBox(
@@ -108,7 +117,7 @@ class _DesktopLibraryPickerState extends ConsumerState<_DesktopLibraryPicker> {
                 children: [
                   Expanded(
                     child: Text(
-                      l10nNow.desktopChooseGallery,
+                      context.l10n.desktopChooseGallery,
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
@@ -125,10 +134,10 @@ class _DesktopLibraryPickerState extends ConsumerState<_DesktopLibraryPicker> {
                         }
                       },
                       icon: const Icon(Icons.add, size: 17),
-                      label: Text(l10nNow.desktopNewGallery),
+                      label: Text(context.l10n.desktopNewGallery),
                     ),
                   IconButton(
-                    tooltip: l10nNow.close,
+                    tooltip: context.l10n.close,
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close),
                   ),
@@ -139,7 +148,7 @@ class _DesktopLibraryPickerState extends ConsumerState<_DesktopLibraryPicker> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    l10nNow.desktopNewImagesAreSavedToTheGalleryYou,
+                    context.l10n.desktopNewImagesAreSavedToTheGalleryYou,
                     style: TextStyle(fontSize: 12),
                   ),
                 ),
@@ -220,7 +229,7 @@ class _DesktopLibraryPickerState extends ConsumerState<_DesktopLibraryPicker> {
                               Text(
                                 widget.browseOnly
                                     ? context.l10n.totalImagesN(count)
-                                    : '$count 张 · ${entry.detail}',
+                                    : '${context.l10n.desktopImageCount(count)} · ${entry.detail}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 11),

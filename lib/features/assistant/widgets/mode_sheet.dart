@@ -15,9 +15,9 @@ Future<AssistantMode?> showModeSheet(
   required AssistantMode current,
 }) => showAssistantChoiceSheet(
   context,
-  title: l10nNow.chatMode,
+  title: context.l10n.chatMode,
   current: current,
   choices: AssistantMode.values,
-  label: assistantModeLabel,
+  label: (mode) => assistantModeLabel(mode, context.l10n),
   icon: assistantModeIcon,
 );

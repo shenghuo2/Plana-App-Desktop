@@ -10,10 +10,10 @@ Future<ThinkLevel?> showThinkSheet(
   required List<ThinkLevel> choices,
 }) => showAssistantChoiceSheet(
   anchor,
-  title: l10nNow.adjustThinkDepth,
+  title: anchor.l10n.adjustThinkDepth,
   current: current,
   choices: choices,
-  label: thinkLevelLabel,
+  label: (level) => thinkLevelLabel(level, anchor.l10n),
   preferAbove: true,
   icon: (level) => switch (level) {
     ThinkLevel.off => Icons.lightbulb_outline,

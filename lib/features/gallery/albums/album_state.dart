@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../core/store/app_stores.dart';
 import '../../../core/platform/desktop.dart';
 import '../../desktop/desktop_library_state.dart';
@@ -165,13 +166,13 @@ class AlbumsNotifier extends Notifier<AlbumsData> {
 
   void _validateName(String name, {String? except}) {
     if (name.isEmpty || name.characters.length > 40) {
-      throw StateError('请输入 1–40 个字符的图库名称');
+      throw StateError(l10nNow.galleryNameLength);
     }
     if (name == allPhotosName ||
         name == favoritesName ||
         name == trashName ||
         state.albums.any((a) => a.id != except && a.name == name)) {
-      throw StateError('这个图库名称已存在');
+      throw StateError(l10nNow.galleryNameExists);
     }
   }
 
@@ -180,7 +181,9 @@ class AlbumsNotifier extends Notifier<AlbumsData> {
     _validateName(name);
     final id = ref.read(appStoresProvider).albums.newId();
     await _edit((d) {
-      if (d.albums.any((a) => a.name == name)) throw StateError('这个图库名称已存在');
+      if (d.albums.any((a) => a.name == name)) {
+        throw StateError(l10nNow.galleryNameExists);
+      }
       return d.copyWith(
         albums: [
           GalleryAlbum(
@@ -216,36 +219,32 @@ class AlbumsNotifier extends Notifier<AlbumsData> {
     }
     var applied = false;
     await _edit((data) {
-      final present = {
-        for (final a in data.albums)
-          if (participants.contains(a.id)) a.id: a,
-      };
-      final previous = before.where(present.containsKey).toList();
-      final next = after.where(present.containsKey).toList();
-      if (!listEquals(present.keys.toList(), previous) ||
+      final order = data.overviewOrder;
+      final present = order.where(participants.contains).toSet();
+      final previous = before.where(present.contains).toList();
+      final next = after.where(present.contains).toList();
+      if (!listEquals(present.toList(), previous) ||
           listEquals(previous, next)) {
         return data;
       }
       var i = 0;
       applied = true;
-      return data.copyWith(
-        albums: [
-          for (final a in data.albums)
-            if (present.containsKey(a.id)) present[next[i++]]! else a,
-        ],
-      );
+      return data.withOverviewOrder([
+        for (final id in order)
+          if (present.contains(id)) next[i++] else id,
+      ]);
     });
     return applied;
   }
 
   Future<void> rename(String id, String name) async {
-    if (isFixedGallery(id)) throw StateError('固定入口不能改名');
+    if (isFixedGallery(id)) throw StateError(l10nNow.galleryFixedRename);
     name = name.trim();
     _validateName(name, except: id);
     await _edit((d) {
-      if (!d.exists(id)) throw StateError('图库已被删除');
+      if (!d.exists(id)) throw StateError(l10nNow.galleryDeleted);
       if (d.albums.any((a) => a.id != id && a.name == name)) {
-        throw StateError('这个图库名称已存在');
+        throw StateError(l10nNow.galleryNameExists);
       }
       return d.copyWith(
         albums: [
@@ -259,7 +258,7 @@ class AlbumsNotifier extends Notifier<AlbumsData> {
     String id, {
     bool Function(AlbumsData current)? canDelete,
   }) async {
-    if (isFixedGallery(id)) throw StateError('固定入口不能删除');
+    if (isFixedGallery(id)) throw StateError(l10nNow.galleryFixedDelete);
     var accepted = true;
     await _edit((d) {
       if (canDelete?.call(d) == false) {
@@ -281,7 +280,7 @@ class AlbumsNotifier extends Notifier<AlbumsData> {
     bool alsoSave = false,
     bool keepGeneration = false,
   }) {
-    if (!state.exists(id)) throw StateError('图库已被删除');
+    if (!state.exists(id)) throw StateError(l10nNow.galleryDeleted);
     if (ref.read(desktopModeProvider)) {
       ref.read(desktopLibraryProvider.notifier).choose(id);
     }
@@ -320,7 +319,7 @@ class AlbumsNotifier extends Notifier<AlbumsData> {
   }
 
   void setSave(String? id) {
-    if (!state.exists(id)) throw StateError('图库已被删除');
+    if (!state.exists(id)) throw StateError(l10nNow.galleryDeleted);
     browse(id, alsoSave: true, keepGeneration: !ref.read(desktopModeProvider));
   }
 
@@ -360,7 +359,7 @@ class AlbumsNotifier extends Notifier<AlbumsData> {
     bool canBrowse = true,
   }) {
     if (!choice.enabled || origin == null || choice.target == null) return null;
-    if (!canBrowse) return '结束编辑后可切换图库，已沿用当前图库';
+    if (!canBrowse) return l10nNow.imageImportAlbumEditing;
     final candidates = importCandidates(origin);
     final id = choice.target!.albumId;
     final allowed =
@@ -368,9 +367,12 @@ class AlbumsNotifier extends Notifier<AlbumsData> {
         (id == null
             ? origin.albumId == null && candidates.isEmpty
             : candidates.any((a) => a.id == id));
-    if (!allowed) return '图片所属图库已变化，已沿用当前图库';
+    if (!allowed) return l10nNow.imageImportAlbumUnavailable;
     browse(id, alsoSave: choice.alsoSave);
-    return '浏览图库：${state.name(id)}${choice.alsoSave ? ' · 新图也保存到这里' : ''}';
+    return [
+      l10nNow.imageImportBrowseGallery(state.name(id)),
+      if (choice.alsoSave) l10nNow.imageImportSaveHere,
+    ].join(' · ');
   }
 
   Future<AlbumChange> organize(
@@ -397,7 +399,7 @@ class AlbumsNotifier extends Notifier<AlbumsData> {
     String? sourceAlbum,
   }) async {
     if (targets.isEmpty || (!copy && targets.length != 1)) {
-      throw StateError('请选择目标图库');
+      throw StateError(l10nNow.gallerySelectTarget);
     }
     if (copy) {
       return GalleryTransferChange.copied(
@@ -410,9 +412,11 @@ class AlbumsNotifier extends Notifier<AlbumsData> {
     late AlbumChange change;
     await _edit((d) {
       if (!d.exists(target) || !d.exists(sourceAlbum)) {
-        throw StateError('图库已不存在，请重新选择');
+        throw StateError(l10nNow.galleryGone);
       }
-      if (target == sourceAlbum) throw StateError('请选择另一个图库');
+      if (target == sourceAlbum) {
+        throw StateError(l10nNow.chooseDifferentAlbums);
+      }
       final live = images
           .intersection(_live)
           .where((id) => d.contains(sourceAlbum, id))
@@ -443,7 +447,7 @@ class AlbumsNotifier extends Notifier<AlbumsData> {
           (id) => _live.contains(id) && d.contains(sourceAlbum, id),
         ) ||
         !destinations.keys.every(_live.contains)) {
-      throw StateError('来源图片或目标图库已变化，请重新复制');
+      throw StateError(l10nNow.galleryCopyChanged);
     }
     return d.copyWith(
       memberships: {
@@ -462,7 +466,7 @@ class AlbumsNotifier extends Notifier<AlbumsData> {
           .deleteResultsVerified(change.copiedIds.toList());
       if (ref.mounted &&
           change.copiedIds.difference(deleted).any(_live.contains)) {
-        throw StateError('部分副本未能删除，请稍后重试');
+        throw StateError(l10nNow.galleryCopiesRemain);
       }
     }
   }
@@ -485,7 +489,7 @@ class AlbumsNotifier extends Notifier<AlbumsData> {
     Uint8List? png, {
     String? sourceImageId,
   }) async {
-    if (isFixedGallery(id)) throw StateError('固定入口使用图标封面');
+    if (isFixedGallery(id)) throw StateError(l10nNow.galleryFixedCover);
     final store = ref.read(appStoresProvider).albums;
     await store.setCover(
       id,

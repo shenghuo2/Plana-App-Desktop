@@ -166,7 +166,7 @@ Plana App Desktop Windows 测试版 $version
 旧版「作品」和文档目录中的受管作品会迁入新位置；迁移失败时保留原文件，应用内历史仍可使用。
 关闭旧版后再打开新版。同一个 Windows 用户下，新旧版本会使用同一份应用数据。
 
-分发包不附带个人 API、Bot/Web 授权、提示词草稿或个人 tag 库。
+个人 API 密钥、账号授权、提示词草稿和个人 tag 库均保存在用户自己的电脑上。
 已使用过本程序的 Windows 用户重装后，仍会读取自己的本地存档；这些存档不会随安装包分享给别人。
 
 反馈问题时，请提供版本 $version、操作步骤和出错截图。
@@ -202,6 +202,7 @@ source-code.zip 包含本版本 Windows 构建源码，测试使用时无需解�
     }
     $sourceLicenses = Join-Path $sourceStage 'docs/runtime-licenses'
     New-Item -ItemType Directory -Path $sourceLicenses -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/drive-vault-v1.md') -Destination (Join-Path $sourceStage 'docs')
     Get-ChildItem -LiteralPath (Join-Path $projectRoot 'docs/runtime-licenses') -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $sourceLicenses }
     @"
 Windows source for Plana $version

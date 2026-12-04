@@ -58,6 +58,7 @@ docs/*
 !docs/ANDROID-1.2.1-INTEGRATION.md
 !docs/ACKNOWLEDGEMENTS.md
 !docs/diagnostics.md
+!docs/drive-vault-v1.md
 recovery-backup-*/
 
 # Local user data and publication work must never be committed.

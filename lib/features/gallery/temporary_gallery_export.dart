@@ -1,4 +1,6 @@
+import '../../l10n/l10n.dart';
 import 'dart:io';
+import '../../core/platform/session_history.dart';
 import 'package:path/path.dart' as p;
 import 'models.dart';
 import 'save_settings.dart';
@@ -19,7 +21,7 @@ Future<List<File>> exportTemporaryArchives(
   bool Function(int done, int total)? onProgress,
 }) => gallery.withFiles(() async {
   if (!await directory.exists()) {
-    throw FileSystemException('单独保存文件夹不存在', directory.path);
+    throw FileSystemException(l10nNow.galleryZipFolderMissing, directory.path);
   }
   await gallery.checkExportDirectory(directory.path);
   final groups = <String, List<ResultImage>>{};
@@ -37,13 +39,17 @@ Future<List<File>> exportTemporaryArchives(
   var completed = 0;
   bool cancelled = false;
   if (onProgress?.call(0, total) == false) return <File>[];
+  final history = SessionHistory.current;
+  final clock = history == null ? null : (Stopwatch()..start());
+  var outcome = 'failed';
   final now = time ?? DateTime.now();
   String two(int n) => n.toString().padLeft(2, '0');
   final stamp =
       '${now.year}${two(now.month)}${two(now.day)}_${two(now.hour)}${two(now.minute)}${two(now.second)}';
-  final staging = await directory.createTemp('.plana-zip-');
+  Directory? staging;
   final pending = <({String stem, File file})>[];
   try {
+    staging = await directory.createTemp('.plana-zip-');
     for (final entry in groups.entries) {
       var name = sanitizeZipName(
         names[entry.key] ?? gallery.nameOf(entry.key),
@@ -55,7 +61,7 @@ Future<List<File>> exportTemporaryArchives(
       ).hasMatch(name)) {
         name = '_$name';
       }
-      if (name.isEmpty) name = '画布';
+      if (name.isEmpty) name = l10nNow.canvasSingular;
       final archive = await packImagesZip(
         entry.value,
         store: gallery.permanent,
@@ -67,17 +73,23 @@ Future<List<File>> exportTemporaryArchives(
         },
         fileName: '${pending.length}.zip',
       );
-      if (cancelled) return <File>[];
+      if (cancelled) {
+        outcome = 'cancelled';
+        return <File>[];
+      }
       completed += entry.value.length;
       if (archive.file == null ||
           archive.failed != 0 ||
           archive.packed != entry.value.length) {
-        throw FileSystemException('画布「$name」打包未完成，临时图片已保留');
+        throw FileSystemException(l10nNow.galleryZipIncomplete(name));
       }
-      final suffix = imageIds == null ? '' : '_精选';
+      final suffix = imageIds == null ? '' : '_${l10nNow.galleryZipSelection}';
       pending.add((stem: '$name${suffix}_$stamp', file: archive.file!));
     }
-    if (onProgress?.call(completed, total) == false) return <File>[];
+    if (onProgress?.call(completed, total) == false) {
+      outcome = 'cancelled';
+      return <File>[];
+    }
     final output = <File>[];
     for (final item in pending) {
       for (var serial = 1; ; serial++) {
@@ -101,8 +113,17 @@ Future<List<File>> exportTemporaryArchives(
         }
       }
     }
+    outcome = 'ok';
     return output;
   } finally {
-    if (await staging.exists()) await staging.delete(recursive: true);
+    history?.finishTiming(
+      GalleryTiming.temporaryZip,
+      clock!.elapsed,
+      total,
+      outcome: outcome,
+    );
+    if (staging != null && await staging.exists()) {
+      await staging.delete(recursive: true);
+    }
   }
 });

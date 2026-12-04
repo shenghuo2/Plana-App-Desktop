@@ -1,3 +1,5 @@
+import '../../core/platform/diagnostic_operation.dart';
+import '../../core/net/network_proxy.dart' show diagnosticRouteFor;
 import '../../l10n/l10n.dart';
 import 'dart:async';
 
@@ -12,6 +14,10 @@ import '../../core/net/backend_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../generate/widgets/common.dart' show hintSnack;
 import '../../core/util/haptics.dart';
+
+class _AuthorizationSaveFailure implements Exception {
+  const _AuthorizationSaveFailure();
+}
 
 /// Bot 绑定码授权面板(无 Scaffold,可内嵌):
 /// 取 6 位码 → 用户在 QQ 发给 Bot → 本面板轮询 → 存会话并置接入方式。
@@ -39,12 +45,19 @@ class _BotAuthPanelState extends ConsumerState<BotAuthPanel> {
   int _secondsLeft = 0;
   int _tick = 0;
   bool _loading = false;
-  bool _polling = false;
+  int _attempt = 0;
+  int? _pollingAttempt;
+  bool get _polling => _pollingAttempt == _attempt;
+  bool _savingAuthorization = false;
   int _pollFailures = 0;
   String? _pollError;
 
+  bool _isCurrent(int attempt) =>
+      mounted && _attempt == attempt && _code != null;
+
   @override
   void dispose() {
+    _attempt++;
     _timer?.cancel();
     _urlCtrl.dispose();
     super.dispose();
@@ -56,17 +69,30 @@ class _BotAuthPanelState extends ConsumerState<BotAuthPanel> {
         ? (ref.read(backendBaseProvider).value ?? '')
         : _urlCtrl.text.trim();
     if (url.isEmpty) {
-      hintSnack(context, l10nNow.desktopEnterTheBackendURLFirst, icon: Icons.error_outline);
+      hintSnack(
+        context,
+        l10nNow.desktopEnterTheBackendURLFirst,
+        icon: Icons.error_outline,
+      );
       return;
     }
     FocusScope.of(context).unfocus();
-    if (!widget.compact) {
-      await ref.read(backendBaseProvider.notifier).save(url);
-    }
+    final attempt = ++_attempt;
+    final diagnostic = DiagnosticOperation(
+      DiagnosticKind.botAuthorization,
+      route: diagnosticRouteFor(Uri.tryParse(url) ?? Uri()),
+    )..phase = DiagnosticPhase.request;
     setState(() => _loading = true);
     try {
+      if (!widget.compact) {
+        await ref.read(backendBaseProvider.notifier).save(url);
+        if (!mounted || attempt != _attempt) return;
+        if (ref.read(backendBaseProvider).hasError) {
+          throw const _AuthorizationSaveFailure();
+        }
+      }
       final r = await ref.read(backendClientProvider).authGenerate();
-      if (!mounted) return;
+      if (!mounted || attempt != _attempt) return;
       setState(() {
         _code = r.code;
         _secondsLeft = r.expiresIn;
@@ -75,11 +101,17 @@ class _BotAuthPanelState extends ConsumerState<BotAuthPanel> {
         _pollFailures = 0;
         _pollError = null;
       });
+      diagnostic.end(DiagnosticOutcome.ok);
       _startTimer();
-    } on BackendException catch (e) {
-      if (!mounted) return;
+    } catch (error) {
+      diagnostic.fail(error);
+      if (!mounted || attempt != _attempt) return;
       setState(() => _loading = false);
-      hintSnack(context, e.message, icon: Icons.error_outline);
+      hintSnack(
+        context,
+        error is BackendException ? error.message : '获取授权码失败，请检查网络或安全存储后重试',
+        icon: Icons.error_outline,
+      );
     }
   }
 
@@ -89,9 +121,12 @@ class _BotAuthPanelState extends ConsumerState<BotAuthPanel> {
       if (!mounted) return;
       _tick++;
       setState(() => _secondsLeft = (_secondsLeft - 1).clamp(0, 999));
-      if (_secondsLeft <= 0) {
+      // Once credentials start being written, finish that commit before allowing
+      // cancellation or expiry to replace this attempt.
+      if (_secondsLeft <= 0 && !_savingAuthorization) {
         t.cancel();
         setState(() {
+          _attempt++;
           _code = null;
           _pollError = null;
           _pollFailures = 0;
@@ -104,11 +139,12 @@ class _BotAuthPanelState extends ConsumerState<BotAuthPanel> {
 
   Future<void> _poll() async {
     final code = _code;
-    if (code == null || _polling) return;
-    setState(() => _polling = true);
+    final attempt = _attempt;
+    if (code == null || _polling || _savingAuthorization) return;
+    setState(() => _pollingAttempt = attempt);
     try {
       final r = await ref.read(backendClientProvider).authCheck(code);
-      if (!mounted || _code != code) return;
+      if (!_isCurrent(attempt)) return;
       if (_pollFailures > 0) {
         setState(() {
           _pollFailures = 0;
@@ -116,24 +152,35 @@ class _BotAuthPanelState extends ConsumerState<BotAuthPanel> {
         });
       }
       if (r.verified && r.sessionId != null && r.sessionId!.isNotEmpty) {
-        await _onAuthorized(r.sessionId!);
+        await _onAuthorized(r.sessionId!, attempt);
       }
     } catch (error) {
-      if (!mounted || _code != code) return;
+      if (!_isCurrent(attempt)) return;
       _pollFailures++;
-      if (_pollFailures >= 2) {
+      if (_pollFailures == 1 || error is _AuthorizationSaveFailure) {
+        DiagnosticOperation(DiagnosticKind.botAuthorization)
+          ..phase = error is _AuthorizationSaveFailure
+              ? DiagnosticPhase.save
+              : DiagnosticPhase.access
+          ..fail(error);
+      }
+      if (_pollFailures >= 2 || error is _AuthorizationSaveFailure) {
         setState(() {
-          _pollError = error is BackendException
+          _pollError = error is _AuthorizationSaveFailure
+              ? '授权信息保存失败，请检查安全存储后重试'
+              : error is BackendException
               ? '验证暂时失败：${error.message}'
               : '验证暂时失败，请检查网络';
         });
       }
     } finally {
-      if (mounted) setState(() => _polling = false);
+      if (mounted && _attempt == attempt) {
+        setState(() => _pollingAttempt = null);
+      }
     }
   }
 
-  Future<void> _onAuthorized(String sessionId) async {
+  Future<void> _onAuthorized(String sessionId, int attempt) async {
     // 拿归属/过期(best-effort),存会话,切模式
     int? expiresAtMs;
     String? botUserId;
@@ -144,26 +191,40 @@ class _BotAuthPanelState extends ConsumerState<BotAuthPanel> {
         botUserId = v.botUserId;
       }
     } catch (_) {}
-    await ref
-        .read(botSessionProvider.notifier)
-        .save(
-          BotSession(
-            sessionId: sessionId,
-            botUserId: botUserId,
-            expiresAtMs: expiresAtMs,
-          ),
-        );
-    await ref.read(authModeProvider.notifier).set(AuthMode.bot);
-    if (!mounted) return;
-    _timer?.cancel();
-    setState(() => _code = null);
-    Haptics.medium();
-    hintSnack(
-      context,
-      l10nNow.desktopBotAuthorizationComplete,
-      icon: Icons.verified_outlined,
-    );
-    widget.onAuthorized?.call();
+    if (!_isCurrent(attempt)) return;
+    setState(() => _savingAuthorization = true);
+    try {
+      await ref
+          .read(botSessionProvider.notifier)
+          .save(
+            BotSession(
+              sessionId: sessionId,
+              botUserId: botUserId,
+              expiresAtMs: expiresAtMs,
+            ),
+          );
+      if (!_isCurrent(attempt)) return;
+      // These existing stores report write errors through AsyncValue.
+      if (ref.read(botSessionProvider).hasError) {
+        throw const _AuthorizationSaveFailure();
+      }
+      await ref.read(authModeProvider.notifier).set(AuthMode.bot);
+      if (!mounted || !_isCurrent(attempt)) return;
+      if (ref.read(authModeProvider).hasError) {
+        throw const _AuthorizationSaveFailure();
+      }
+      _timer?.cancel();
+      setState(() => _code = null);
+      Haptics.medium();
+      hintSnack(
+        context,
+        l10nNow.desktopBotAuthorizationComplete,
+        icon: Icons.verified_outlined,
+      );
+      widget.onAuthorized?.call();
+    } finally {
+      if (mounted) setState(() => _savingAuthorization = false);
+    }
   }
 
   String _fmt(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
@@ -250,6 +311,7 @@ class _BotAuthPanelState extends ConsumerState<BotAuthPanel> {
             secondsLeftText: _fmt(_secondsLeft),
             pollError: _pollError,
             polling: _polling,
+            saving: _savingAuthorization,
             onRetry: _poll,
             onCopy: () {
               // 复制完整指令(含 web授权 前缀),粘贴到 QQ 直接发送即可
@@ -260,14 +322,17 @@ class _BotAuthPanelState extends ConsumerState<BotAuthPanel> {
                 icon: Icons.check_circle_outline,
               );
             },
-            onCancel: () {
-              _timer?.cancel();
-              setState(() {
-                _code = null;
-                _pollError = null;
-                _pollFailures = 0;
-              });
-            },
+            onCancel: _savingAuthorization
+                ? null
+                : () {
+                    _timer?.cancel();
+                    setState(() {
+                      _attempt++;
+                      _code = null;
+                      _pollError = null;
+                      _pollFailures = 0;
+                    });
+                  },
           ),
       ],
     );
@@ -281,6 +346,7 @@ class _CodePanel extends StatelessWidget {
     required this.secondsLeftText,
     required this.pollError,
     required this.polling,
+    required this.saving,
     required this.onRetry,
     required this.onCopy,
     required this.onCancel,
@@ -290,9 +356,10 @@ class _CodePanel extends StatelessWidget {
   final String secondsLeftText;
   final String? pollError;
   final bool polling;
+  final bool saving;
   final VoidCallback onRetry;
   final VoidCallback onCopy;
-  final VoidCallback onCancel;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -371,7 +438,7 @@ class _CodePanel extends StatelessWidget {
             const SizedBox(width: 8),
             Flexible(
               child: Text(
-                pollError ?? '等待 Bot 验证…',
+                saving ? '正在保存授权信息…' : (pollError ?? '等待 Bot 验证…'),
                 style: context.texts.bodySmall!.copyWith(
                   color: pollError == null
                       ? scheme.onSurfaceVariant

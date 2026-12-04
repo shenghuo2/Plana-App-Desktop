@@ -273,7 +273,9 @@ class _GalleryImageTileState extends State<GalleryImageTile> {
                                     onSecondaryTap: () {},
                                     onMouseDragStart: () {},
                                     child: IconButton(
-                                      tooltip: result.favorite ? '取消收藏' : '收藏',
+                                      tooltip: result.favorite
+                                          ? context.l10n.unfavorite
+                                          : context.l10n.favoriteAction,
                                       onPressed: onFavorite,
                                       constraints:
                                           const BoxConstraints.tightFor(

@@ -7,11 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/app_info.dart';
 import 'core/auth/auth_mode.dart';
 import 'core/auth/credential_store.dart';
+import 'core/auth/extended_access.dart';
 import 'core/auth/secure_storage.dart';
 import 'core/net/network_proxy.dart';
 import 'core/platform/clipboard_image.dart';
 import 'core/platform/desktop.dart';
 import 'core/platform/windows_diagnostics.dart';
+import 'core/platform/diagnostic_environment.dart';
+import 'core/platform/session_history.dart';
 import 'core/platform/windows_semantics.dart';
 import 'core/store/app_stores.dart';
 import 'core/store/gen_settings.dart';
@@ -37,7 +40,11 @@ import 'features/editor/editor_state.dart';
 Future<void> main() async {
   if (Platform.isWindows) {
     PlanaWindowsBinding();
+    SessionHistory.installErrorHandlers();
     await windowsDiagnostics.initialize();
+  } else if (Platform.isMacOS || Platform.isLinux) {
+    PlanaDesktopBinding();
+    RuntimeDiagnostics.initialize();
   } else {
     WidgetsFlutterBinding.ensureInitialized();
     RuntimeDiagnostics.initialize();
@@ -45,6 +52,7 @@ Future<void> main() async {
   try {
     await _startApplication();
   } catch (error, stack) {
+    SessionHistory.current?.error('startup-error', error, stack);
     RuntimeDiagnostics.current?.error('startup-error', error, stack);
     rethrow;
   }
@@ -86,6 +94,7 @@ Future<void> _startApplication() async {
   // 启动装载持久化状态(工作台存档 + 图库索引 + 设置;失败按首启空档降级)。
   // 外观预读(首帧不闪色)现在直接取内存态 —— 设置已随 AppStores 一次读全,
   // 不再需要第二笔 I/O,也不必再解一次 Keystore。
+  SessionHistory.current?.milestone('boot-stores');
   final stores = await AppStores.open();
   // 凭据出口:桌面沿用平台加密存储;Android 才启用 Keystore 恢复退路。
   // 要排在 AppStores 之后,恢复判定用得上已迁出的接入方式。
@@ -97,13 +106,21 @@ Future<void> _startApplication() async {
     HttpOverrides.global = networkProxy;
   }
   RuntimeDiagnostics.current?.event('boot-stores-ready');
+  SessionHistory.current?.milestone('boot-stores-ready');
   await tagDbReady;
   final themeInit = loadThemeSettings(stores.prefs);
   final editorSessions = EditorSessions();
+  final extendedAccess =
+      !Platform.isWindows ||
+      await loadWindowsExtendedAccess(
+        stores.prefs,
+        readCredential: (key) => creds.read(key: key),
+      );
   runApp(
     ProviderScope(
       overrides: [
         appStoresProvider.overrideWithValue(stores),
+        initialExtendedAccessProvider.overrideWithValue(extendedAccess),
         editorSessionsProvider.overrideWithValue(editorSessions),
         secureStorageProvider.overrideWithValue(creds),
         networkProxyRuntimeProvider.overrideWithValue(networkProxy),
@@ -141,6 +158,7 @@ class PlanaApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ts = ref.watch(themeSettingsProvider);
+    if (Platform.isWindows) ref.watch(recordDiagnosticEnvironmentProvider);
     final desktop = ref.watch(desktopModeProvider);
     ThemeData adapt(ThemeData theme) => !desktop
         ? theme

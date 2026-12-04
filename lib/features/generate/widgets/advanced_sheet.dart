@@ -81,6 +81,15 @@ class _AdvancedSheetState extends ConsumerState<_AdvancedSheet> {
   @override
   Widget build(BuildContext context) {
     final scheme = context.scheme;
+    ref.listen(generateProvider.select((s) => s.params.model), (_, model) {
+      // A picker model change is immediate; keep the sheet's unsaved parameter edits.
+      _set(
+        draft
+            .rememberModalSampling()
+            .copyWith(model: model)
+            .recallModalSampling(),
+      );
+    });
     final isAnima = isAnimaModel(draft.model);
     final isKrea = isKreaModel(draft.model);
     // Show the effective values while retaining the user's editable High settings.
@@ -115,9 +124,9 @@ class _AdvancedSheetState extends ConsumerState<_AdvancedSheet> {
             children: [
               // 预设选择即时生效(全局偏好,不随「恢复默认/确认」走草稿)。
               if (!draft.isNaiMedium) ...[
-                _SectionLabel('提示词预设'),
+                _SectionLabel(context.l10n.promptPresets),
                 const SizedBox(height: 10),
-                _PresetRow(model: draft.model),
+                const _PresetRow(),
                 const SizedBox(height: 4),
                 Text(
                   l10nNow.promptPresetsHelp,
@@ -132,7 +141,7 @@ class _AdvancedSheetState extends ConsumerState<_AdvancedSheet> {
                 ),
                 const SizedBox(height: 14),
               ],
-              _SectionLabel('采样'),
+              _SectionLabel(context.l10n.sectionSampling),
               const SizedBox(height: 10),
               if (isAnima) ...[
                 // Anima:与 NAI 两套独立采样参数,范围对齐 web animaOptions
@@ -241,9 +250,8 @@ class _AdvancedSheetState extends ConsumerState<_AdvancedSheet> {
                 // 这里按实际取值判,Turbo 默认档和手动拖到 1 的 Raw 都会提示。
                 if (draft.kreaCfg <= 1.0) ...[
                   const SizedBox(height: 8),
-                  const InfoNote(
-                    'CFG=1,负面提示词不参与引导(没有无条件分支可对比)。'
-                    '想让它生效,把 CFG 调过 1。',
+                  InfoNote(
+                    context.l10n.createCfgNegativeHint,
                     icon: Icons.warning_amber_rounded,
                   ),
                 ],
@@ -300,14 +308,16 @@ class _AdvancedSheetState extends ConsumerState<_AdvancedSheet> {
                 // 选中了才提示:它是唯一实测会坏事的一项,不选就不用占版面。
                 if (kreaSchedulerRisky(draft.kreaScheduler)) ...[
                   const SizedBox(height: 10),
-                  const InfoNote(
-                    'Karras 在 Krea 2 上实测效果不好,建议换回 Simple。',
+                  InfoNote(
+                    context.l10n.createKreaSchedule,
                     icon: Icons.warning_amber_rounded,
                   ),
                 ],
               ] else ...[
                 _Locked(
-                  hint: isMedium ? 'Medium 步数固定为 ${draft.activeSteps}' : null,
+                  hint: isMedium
+                      ? context.l10n.stepsFixed('Medium', draft.activeSteps)
+                      : null,
                   child: ParamSlider(
                     label: context.l10n.paramSteps,
                     snapInputToDivisions: true,
@@ -320,7 +330,7 @@ class _AdvancedSheetState extends ConsumerState<_AdvancedSheet> {
                     trailing: AnimatedOpacity(
                       duration: Motion.fast,
                       opacity: draft.activeSteps <= 28 ? 1 : 0,
-                      child: const CountBadge('≤28 免费'),
+                      child: CountBadge(context.l10n.freeUpTo28),
                     ),
                     onChanged: (v) => _set(draft.copyWith(steps: v.round())),
                   ),
@@ -354,7 +364,10 @@ class _AdvancedSheetState extends ConsumerState<_AdvancedSheet> {
                 const SizedBox(height: 12),
                 _Locked(
                   hint: isMedium
-                      ? 'Medium 采样器固定为 ${draft.activeNaiSampler}'
+                      ? context.l10n.samplerFixed(
+                          'Medium',
+                          draft.activeNaiSampler,
+                        )
                       : null,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -388,7 +401,7 @@ class _AdvancedSheetState extends ConsumerState<_AdvancedSheet> {
                 ),
                 const SizedBox(height: 14),
                 _Locked(
-                  hint: isV5 ? 'NAI 5 噪声调度固定为 karras' : null,
+                  hint: isV5 ? context.l10n.noiseScheduleFixed('NAI 5') : null,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -500,7 +513,9 @@ class _AdvancedSheetState extends ConsumerState<_AdvancedSheet> {
               if (!isAnima && !isKrea) ...[
                 const SizedBox(height: 14),
                 _Locked(
-                  hint: isMedium ? 'Medium 不支持 CFG Rescale' : null,
+                  hint: isMedium
+                      ? context.l10n.paramUnsupported('Medium', 'CFG Rescale')
+                      : null,
                   child: ParamSlider(
                     label: context.l10n.cfgRescale,
                     help: Help.cfgRescale,
@@ -756,83 +771,30 @@ class _TextToggle extends StatelessWidget {
   }
 }
 
-/// 预设切换行:下拉单选即时生效(自定义多了 chip 行放不下,用户定稿下拉)
-/// + 尾部「管理」进独立管理页。
 class _PresetRow extends ConsumerWidget {
-  const _PresetRow({required this.model});
-
-  /// 当前(草稿里的)模型 —— 内置档按系列过滤要用。
-  final String model;
+  const _PresetRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = context.scheme;
-    final s = ref.watch(promptPresetsProvider).value;
-    if (s == null) return const SizedBox(height: 44);
-    // V5 与 4.5 的内置档是两套文本,各只在自己那边出现;自定义档两边都留。
-    final visible = promptPresetsForModel(s.presets, model);
-    // 存的那个档在当前模型下可能根本不在列表里(切了模型、档没跟着换)。
-    // 这里只是**显示**成同强度的那一档 —— 真正落地由 _applyPreset 再算一次,
-    // 不在这儿写回:草稿里的模型用户还可能取消。
-    final activeId = remapPromptPresetId(
-      ref.watch(activePromptPresetIdProvider),
-      s.presets,
-      model,
-    );
-    return Row(
-      children: [
-        Expanded(
-          // DropdownButton 受控 value(FormField 版的 value 已弃用且替代品
-          // 不响应外部变化):管理页改名/删除回落后,返回时显示自动跟随。
-          child: InputDecorator(
-            decoration: InputDecoration(
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 6,
-              ),
-            ),
-            child: DropdownButton<String>(
-              value: activeId,
-              isExpanded: true,
-              isDense: true,
-              underline: const SizedBox.shrink(),
-              borderRadius: BorderRadius.circular(12),
-              style: context.texts.bodyMedium!.copyWith(
-                color: scheme.onSurface,
-              ),
-              items: [
-                for (final p in visible)
-                  DropdownMenuItem(
-                    value: p.id,
-                    child: Text(
-                      presetDisplayName(context.l10n, p),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-              onChanged: (id) {
-                if (id == null) return;
-                Haptics.selection();
-                ref.read(promptPresetsProvider.notifier).setActive(id);
-              },
+    final active = ref.watch(activePromptPresetProvider);
+    return OutlinedButton(
+      onPressed: () => showPromptPresetManager(context),
+      child: Row(
+        children: [
+          const Icon(Icons.bookmark_outline, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              active == null
+                  ? context.l10n.modelPresetNone
+                  : presetDisplayName(context.l10n, active),
+              overflow: TextOverflow.ellipsis,
             ),
           ),
-        ),
-        const SizedBox(width: 6),
-        IconButton(
-          tooltip: context.l10n.managePresets,
-          visualDensity: VisualDensity.compact,
-          onPressed: () => Navigator.of(
-            context,
-          ).push(sharedAxisRoute(const PromptPresetManagePage())),
-          icon: Icon(Icons.edit_note, size: 22, color: scheme.onSurfaceVariant),
-        ),
-      ],
+          Text(context.l10n.managePresets),
+          const Icon(Icons.chevron_right, size: 18),
+        ],
+      ),
     );
   }
 }

@@ -1,8 +1,10 @@
 import '../../l10n/l10n.dart';
+import 'models.dart';
 
 // 存档里的默认名都是中文原文(分区、角色、画布……),换界面语言不改数据,
 // 只在显示时换成译名;用户自己起的名字原样。
 
+final _imageImportN = RegExp(r'^图片导入\s*(\d+)$');
 final _sectionN = RegExp(r'^分区 (\d+)$');
 
 /// 分区名:主体 / 画风 / 法典 / 分区 n。
@@ -15,11 +17,24 @@ String sectionDisplayName(AppLocalizations l, String name) {
     case '法典':
       return l.sectionCodex;
   }
+  if (_imageImportN.firstMatch(name) case final m?) {
+    return l.imageImportSectionName(int.parse(m[1]!));
+  }
   if (_sectionN.firstMatch(name) case final m?) {
     return l.sectionN(int.parse(m[1]!));
   }
   return name;
 }
+
+String promptSectionName(AppLocalizations l, PromptSection section) =>
+    section.sources.isEmpty
+    ? sectionDisplayName(l, section.name)
+    : section.name;
+
+String promptCharacterName(AppLocalizations l, CharacterPrompt character) =>
+    character.source == null
+    ? characterDisplayName(l, character.name)
+    : character.name;
 
 /// 角色参考图入库时的默认名。
 String refDisplayName(AppLocalizations l, String name) =>

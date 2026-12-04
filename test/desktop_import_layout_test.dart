@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plana_app/l10n/l10n.dart';
 import 'package:image/image.dart' as img;
 import 'package:plana_app/core/platform/desktop.dart';
 import 'package:plana_app/core/store/app_stores.dart';
 import 'package:plana_app/core/theme/app_theme.dart';
 import 'package:plana_app/core/util/png_meta.dart';
 import 'package:plana_app/features/generate/generate_state.dart';
+import 'package:plana_app/features/gallery/albums/album_models.dart';
+import 'package:plana_app/features/gallery/models.dart';
 import 'package:plana_app/features/generate/canvas_state.dart';
 import 'package:plana_app/features/generate/models.dart';
 import 'package:plana_app/features/generate/prompt_presets.dart';
@@ -20,11 +23,6 @@ class _Presets extends PromptPresetsNotifier {
   @override
   Future<PromptPresetsState> build() async =>
       const PromptPresetsState(presets: kDefaultPromptPresets);
-
-  @override
-  Future<void> setActive(String id) async {
-    ref.read(generateProvider.notifier).setPromptPreset(id);
-  }
 }
 
 void main() {
@@ -72,6 +70,8 @@ void main() {
     WidgetTester tester, {
     bool desktop = true,
     bool hasMetadata = true,
+    Locale locale = const Locale('zh'),
+    GalleryImportOrigin? origin,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = desktop
@@ -94,6 +94,9 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: kSupportedLocales,
           theme: AppTheme.light(),
           home: Builder(
             builder: (context) => Scaffold(
@@ -104,6 +107,7 @@ void main() {
                       bytes: hasMetadata ? metadata : plain,
                       fileName: 'preview.png',
                       displayName: 'preview',
+                      origin: origin,
                     ),
                   ),
                 ),
@@ -128,6 +132,86 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
+  }
+
+  testWidgets(
+    'a legacy precise-reference image uses its own saved model when Source omits the tier',
+    (tester) async {
+      metadata = (await tester.runAsync(
+        () => writeImageMetadataPng(
+          plain,
+          source: 'NovelAI Diffusion V5',
+          comment: {'prompt': 'sample', 'seed': 42},
+        ),
+      ))!;
+      const id = 'sample-model-origin';
+      await tester.runAsync(
+        () => stores.gallery.persistResult(
+          ResultImage(
+            id: id,
+            width: 320,
+            height: 480,
+            seed: 42,
+            bytes: metadata,
+            input: GenerateState.initial().copyWith(
+              params: const GenParams(model: 'NAI 5.0 Full'),
+              charRefs: [CharRefItem(id: 'ref', image: plain)],
+            ),
+          ),
+        ),
+      );
+      await mount(
+        tester,
+        locale: const Locale('en'),
+        origin: const GalleryImportOrigin(imageId: id),
+      );
+      expect(find.textContaining('NovelAI V5 Full'), findsWidgets);
+      expect(find.textContaining('NovelAI V5 Curated'), findsNothing);
+      await finish(tester);
+    },
+  );
+
+  for (final locale in [const Locale('en'), const Locale('ja')]) {
+    testWidgets('image import choices and summaries follow $locale', (
+      tester,
+    ) async {
+      final l = lookupAppLocalizations(locale);
+      const raw = '猫猫的提示词, cherry blossoms';
+      metadata = (await tester.runAsync(
+        () => writeImageMetadataPng(
+          plain,
+          source: 'NovelAI Diffusion V4.5 4BDE2A90',
+          comment: {'prompt': raw, 'uc': 'original negative', 'steps': 28},
+        ),
+      ))!;
+      await mount(
+        tester,
+        locale: locale,
+        origin: const GalleryImportOrigin(imageId: 'missing'),
+      );
+      for (final text in [
+        l.importImage,
+        l.imageImportUseAsReference,
+        l.imageImportAlbumUnavailable,
+        l.imageImportWithCharacters,
+        l.imageImportFullSetup,
+        l.imageImportReplaceAll,
+        l.importReplaceMain,
+        l.importAppend,
+      ]) {
+        expect(find.text(text), findsWidgets);
+      }
+      await tester.tap(find.text(l.imageImportPromptsOnly));
+      await tester.pumpAndSettle();
+      expect(find.text(l.imageImportPositiveSections(1)), findsOneWidget);
+      expect(find.text(l.imageImportSelectedCount(2)), findsOneWidget);
+      expect(find.text(raw), findsWidgets);
+      expect(find.text('仅提示词'), findsNothing);
+      await tester.tap(key('desktop-import-confirm'));
+      await tester.pumpAndSettle();
+      expect(container.read(generateProvider).prompt, raw);
+      await finish(tester);
+    });
   }
 
   testWidgets(
@@ -381,7 +465,9 @@ void main() {
         await tester.tap(key('import-select-负向提示词'));
         final option = find.descendant(
           of: key('image-prompt-import-mode'),
-          matching: find.text(mode.label),
+          matching: find.text(
+            mode.label(tester.element(key('image-prompt-import-mode')).l10n),
+          ),
         );
         await tester.ensureVisible(option);
         await tester.tap(option);
@@ -524,6 +610,65 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Curated PNG imports its negative-only preset onto the canvas and undo preserves its saved pair',
+    (tester) async {
+      const model = 'NAI 4.5 Curated';
+      final selection = const OfficialPromptChoice(
+        model,
+        'standard',
+        'light',
+      ).id;
+      final incoming = const OfficialPromptChoice(model, 'none', 'humanFocus');
+      final baked = applyPromptPreset(
+        incoming.preset,
+        'garden, text: Hello',
+        'rain',
+      );
+      final hints = promptPresetTagHints(incoming.id);
+      metadata = (await tester.runAsync(
+        () => writeImageMetadataPng(
+          plain,
+          source: 'NovelAI Diffusion V4.5 C02D4F98',
+          comment: {
+            'prompt': baked.positive,
+            'uc': baked.negative,
+            'tag_hint_qt': hints.qt,
+            'tag_hint_uc_preset': hints.ucPreset,
+          },
+        ),
+      ))!;
+      await mount(tester);
+      await drain(tester, () => container.read(promptPresetsProvider).hasValue);
+      final gen = container.read(generateProvider.notifier);
+      gen.setModel(model);
+      await tester.runAsync(
+        () =>
+            container.read(promptPresetsProvider.notifier).setActive(selection),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(key('desktop-import-confirm'));
+      await drain(
+        tester,
+        () => find.byType(ImportImagePanel).evaluate().isEmpty,
+      );
+      expect(container.read(generateProvider).prompt, 'garden, text: Hello');
+      expect(container.read(generateProvider).negativePrompt, 'rain');
+      expect(container.read(activePromptPresetIdProvider), incoming.id);
+      expect(
+        container.read(modelPresetMemoryProvider)[model]?.activeId,
+        selection,
+      );
+      await tester.tap(find.text('撤销'));
+      await tester.pumpAndSettle();
+      expect(container.read(activePromptPresetIdProvider), selection);
+      gen.setModel('NAI 5.0 Full');
+      gen.setModel(model);
+      expect(container.read(activePromptPresetIdProvider), selection);
+      await finish(tester);
+    },
+  );
+
   for (final presetId in ['v5-light', 'v5-standard']) {
     testWidgets(
       'Medium PNG import selects effort without replacing High sampling: $presetId',
@@ -583,6 +728,15 @@ void main() {
           'keep negative',
         );
         expect(container.read(activePromptPresetIdProvider), presetId);
+        expect(
+          container.read(modelPresetMemoryProvider)['NAI 5.0 Full']?.activeId ??
+              'none',
+          'none',
+        );
+        final gen = container.read(generateProvider.notifier);
+        gen.setModel('NAI 4.5 Full');
+        gen.setModel('NAI 5.0 Full');
+        expect(container.read(activePromptPresetIdProvider), 'none');
         await finish(tester);
       },
     );

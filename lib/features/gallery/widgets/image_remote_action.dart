@@ -16,12 +16,14 @@ class ImageRemoteAction extends ConsumerWidget {
     this.enabled = true,
     this.style,
     this.outlined = false,
+    this.showLabel = true,
   });
 
   final ResultImage? result;
   final bool enabled;
   final ButtonStyle? style;
   final bool outlined;
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -89,13 +91,15 @@ class ImageRemoteAction extends ConsumerWidget {
               icon: icon,
               label: label,
             )
-          : TextButton.icon(
+          : showLabel
+          ? TextButton.icon(
               key: key,
               style: style,
               onPressed: action,
               icon: icon,
               label: label,
-            ),
+            )
+          : TextButton(key: key, style: style, onPressed: action, child: icon),
     );
   }
 }

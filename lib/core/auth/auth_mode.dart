@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../store/app_stores.dart';
 import '../store/prefs_store.dart';
+import 'extended_access.dart';
 
 /// 接入方式。`token` = 自带 NAI 令牌直连;`bot` = 通过后端 Bot 授权。
 enum AuthMode { token, bot }
@@ -21,10 +22,11 @@ class AuthModeNotifier extends AsyncNotifier<AuthMode?> {
 
   @override
   Future<AuthMode?> build() async {
+    final extended = ref.watch(extendedAccessProvider);
     try {
       return switch (await _prefs.read(key: kAuthModeKey)) {
         'token' => AuthMode.token,
-        'bot' => AuthMode.bot,
+        'bot' => extended ? AuthMode.bot : AuthMode.token,
         _ => null,
       };
     } catch (_) {
@@ -33,6 +35,7 @@ class AuthModeNotifier extends AsyncNotifier<AuthMode?> {
   }
 
   Future<void> set(AuthMode mode) async {
+    if (mode == AuthMode.bot && !ref.read(extendedAccessProvider)) return;
     state = AsyncData(mode);
     try {
       await _prefs.write(key: kAuthModeKey, value: mode.name);

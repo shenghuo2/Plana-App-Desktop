@@ -1,4 +1,5 @@
 import '../../l10n/l10n.dart';
+import '../../core/auth/extended_access.dart';
 import '../gallery/albums/album_models.dart';
 import '../gallery/albums/album_state.dart';
 import '../gallery/albums/import_album_options.dart';
@@ -32,9 +33,11 @@ import '../gallery/super_resolution.dart';
 import '../generate/auto_text.dart';
 import '../generate/canvas_state.dart';
 import '../generate/char_position.dart';
+import '../generate/display_names.dart' show promptSectionName;
 import '../generate/gen_modules.dart';
 import '../generate/generate_state.dart';
 import '../generate/models.dart';
+import '../generate/nai_image_model.dart' show naiImageModelName;
 import '../generate/nai_request.dart' show naiModelId;
 import '../generate/prompt_presets.dart';
 import '../generate/prompt_sections.dart' show joinSections, importSectionsInto;
@@ -76,7 +79,8 @@ String? _modelFromSource(String source) {
   final s = source.toLowerCase();
   if (s.contains('v5')) {
     if (naiSourceIsV5Medium(source)) return 'NAI 5.0 Full Medium';
-    return naiSourceIsV5Full(source) ? 'NAI 5.0 Full' : 'NAI 5.0 Curated';
+    if (naiSourceIsV5Full(source)) return 'NAI 5.0 Full';
+    return s.contains('curated') ? 'NAI 5.0 Curated' : null;
   }
   if (s.contains('v4.5 curated')) return 'NAI 4.5 Curated';
   if (s.contains('v4.5')) return 'NAI 4.5 Full';
@@ -142,13 +146,17 @@ class ImportImagePanel extends ConsumerStatefulWidget {
 }
 
 enum _ImportPick {
-  prompts('仅提示词'),
-  characters('词 + 角色'),
-  full('完整复现'),
-  none('清空');
+  prompts,
+  characters,
+  full,
+  none;
 
-  const _ImportPick(this.label);
-  final String label;
+  String label(AppLocalizations l) => switch (this) {
+    prompts => l.imageImportPromptsOnly,
+    characters => l.imageImportWithCharacters,
+    full => l.imageImportFullSetup,
+    none => l.clear,
+  };
 }
 
 class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
@@ -243,8 +251,37 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
   }
 
   Future<void> _parse() async {
-    final m = await extractImageMetadata(widget.bytes);
+    var parsed = await extractImageMetadata(widget.bytes);
     if (!mounted) return;
+    final origin = widget.origin;
+    if (origin != null &&
+        parsed != null &&
+        parsed.isNovelAI &&
+        const {
+          'NovelAI',
+          'NovelAI V4+',
+          'NovelAI V5',
+        }.contains(parsed.source)) {
+      final gallery = ref.read(appStoresProvider).gallery;
+      final raw = await gallery.readInputRaw(origin.imageId);
+      if (!mounted) return;
+      final state = raw?['state'];
+      if (state
+          case {
+            'params': {'model': final String model},
+            'charRefs': final List refs,
+          }
+          when nai5Models.contains(model) &&
+              state['inpaint'] == null &&
+              refs.any(
+                (r) =>
+                    r is Map && r['enabled'] != false && r['image'] is String,
+              )) {
+        final source = naiImageModelName(naiModelId(model));
+        if (source != null) parsed = parsed.copyWith(source: source);
+      }
+    }
+    final m = parsed;
     if (ref.read(desktopModeProvider)) {
       _previewSize = imageSizeOf(widget.bytes);
       if (_previewSize == null) {
@@ -446,6 +483,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
       presets,
       _preparedPositive(m),
       _prep(m.negativePrompt),
+      displayModel: _importModel ?? ref.read(generateProvider).params.model,
       hintQt: m.tagHintQt,
       hintUcPreset: m.tagHintUcPreset,
       naiMedium: naiSourceIsV5Medium(m.source),
@@ -557,23 +595,27 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
   /// 用 read 不用 watch:[_initSelections] 在 build 之外也要问同一件事。模型
   /// 只会由本页的「切换到 xx 模型」改动,那条路自带 setState。
   String? _moduleBlocked(GenModule m) {
-    final model = ref.read(generateProvider).params.model;
+    final state = ref.read(generateProvider);
+    if (m == GenModule.charRef && state.preciseRefsPausedByInpaint) {
+      return context.l10n.v5ReferenceInpaint;
+    }
+    final model = state.params.model;
     final mods =
         ref.read(genModulesProvider).value ?? const GenModuleSettings();
     if (mods.isVisibleFor(m, model)) return null;
     final def = genModuleDef(m);
+    final label = genModuleLabel(context.l10n, def);
     final p = providerOfModel(model);
     // 三种拦法说清是哪一种:功能归别的渠道 / 这一档型号不支持 / 用户自己关的。
     // 头一条照实说「归谁」而不是「你没有」—— Krea 有自己的风格参考卡,说成
     // 「Krea 2 没有风格」会对不上他在创作页看到的东西。
     if (def.provider != p) {
-      return context.l10n.moduleOfProvider(
-        genModuleLabel(context.l10n, def),
-        providerLabel(def.provider),
-      );
+      return context.l10n.moduleOfProvider(label, providerLabel(def.provider));
     }
-    if (!def.supportsModel(model)) return '$model 不支持「${def.label}」';
-    return '「${def.label}」已在创作页模块里隐藏';
+    if (!def.supportsModel(model)) {
+      return context.l10n.paramUnsupported(model, label);
+    }
+    return context.l10n.moduleHidden(label);
   }
 
   // ---- Vibe 可导入性 ----
@@ -714,7 +756,10 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
           (v) => _useSteps = v,
           unsupportedReason: animaStepsSupported(steps)
               ? null
-              : '支持 ${animaStepsRange.min}–${animaStepsRange.max}',
+              : context.l10n.imageImportSupportedRange(
+                  animaStepsRange.min.toString(),
+                  animaStepsRange.max.toString(),
+                ),
         ),
       if (cfg != null)
         _SettingSpec(
@@ -724,7 +769,10 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
           (v) => _useCfg = v,
           unsupportedReason: animaCfgSupported(cfg)
               ? null
-              : '支持 ${animaCfgRange.min}–${animaCfgRange.max}',
+              : context.l10n.imageImportSupportedRange(
+                  animaCfgRange.min.toString(),
+                  animaCfgRange.max.toString(),
+                ),
         ),
       if (m.sampler != null)
         _SettingSpec(
@@ -733,7 +781,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
           _useSampler,
           (v) => _useSampler = v,
           unsupportedReason: animaSamplerLabel(m.sampler) == null
-              ? '不支持的采样器'
+              ? context.l10n.imageImportUnsupportedSampler
               : null,
         ),
       if (m.noiseSchedule != null)
@@ -743,7 +791,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
           _useScheduler,
           (v) => _useScheduler = v,
           unsupportedReason: animaSchedulerLabel(m.noiseSchedule) == null
-              ? '不支持的调度器'
+              ? context.l10n.imageImportUnsupportedScheduler
               : null,
         ),
       if (_hasSeed) _SettingSpec('Seed', m.seed, _useSeed, (v) => _useSeed = v),
@@ -784,7 +832,10 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
           (v) => _useSteps = v,
           unsupportedReason: kreaStepsSupported(steps)
               ? null
-              : '支持 ${kreaStepsRange.min}–${kreaStepsRange.max}',
+              : context.l10n.imageImportSupportedRange(
+                  kreaStepsRange.min.toString(),
+                  kreaStepsRange.max.toString(),
+                ),
         ),
       if (cfg != null)
         _SettingSpec(
@@ -794,7 +845,10 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
           (v) => _useCfg = v,
           unsupportedReason: kreaCfgSupported(cfg)
               ? null
-              : '支持 ${kreaCfgRange.min}–${kreaCfgRange.max}',
+              : context.l10n.imageImportSupportedRange(
+                  kreaCfgRange.min.toString(),
+                  kreaCfgRange.max.toString(),
+                ),
         ),
       if (m.sampler != null)
         _SettingSpec(
@@ -803,7 +857,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
           _useSampler,
           (v) => _useSampler = v,
           unsupportedReason: kreaSamplerLabel(m.sampler) == null
-              ? '不支持的采样器'
+              ? context.l10n.imageImportUnsupportedSampler
               : null,
         ),
       if (m.noiseSchedule != null)
@@ -813,7 +867,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
           _useScheduler,
           (v) => _useScheduler = v,
           unsupportedReason: kreaSchedulerLabel(m.noiseSchedule) == null
-              ? '不支持的调度器'
+              ? context.l10n.imageImportUnsupportedScheduler
               : null,
         ),
       if (_hasSeed) _SettingSpec('Seed', m.seed, _useSeed, (v) => _useSeed = v),
@@ -971,17 +1025,23 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
             final target =
                 (_useModel ? _importModel : null) ??
                 ref.read(generateProvider).params.model;
-            unawaited(
-              ref
-                  .read(promptPresetsProvider.notifier)
-                  .setActive(
-                    remapPromptPresetId(hit.preset.id, presets, target),
-                  ),
-            );
+            ref
+                .read(generateProvider.notifier)
+                .setPromptPreset(
+                  remapPromptPresetId(hit.preset.id, presets, target),
+                );
           }
-          msgs.add('预设 ${hit.preset.name}');
+          msgs.add(
+            context.l10n.importedPreset(
+              presetDisplayName(context.l10n, hit.preset),
+            ),
+          );
         } else {
-          msgs.add('剥掉 ${hit.preset.name}');
+          msgs.add(
+            context.l10n.imageImportPresetRemoved(
+              presetDisplayName(context.l10n, hit.preset),
+            ),
+          );
         }
       }
     }
@@ -1123,7 +1183,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
               ]
             : picked;
         final n = notifier.applyLoraSelection(toApply);
-        msgs.add('$n 个 LoRA');
+        msgs.add(context.l10n.imageImportLoraCount(n));
       }
     }
 
@@ -1140,7 +1200,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
         if (b == null && (enc == null || encKey == null)) continue;
         notifier.addVibe(
           image: b,
-          name: '导入的 Vibe ${added + 1}',
+          name: context.l10n.imageImportVibeName(added + 1),
           strength: m.vibes[i].strength,
           infoExtracted: m.vibes[i].informationExtracted ?? 1.0,
           encodedByModel: b == null ? {encKey!: enc!} : null,
@@ -1148,7 +1208,9 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
         added++;
         if (b == null) encOnly++;
       }
-      if (encOnly > 0) msgs.add('$encOnly 个 Vibe 仅编码,只在 $_importModel 下可用');
+      if (encOnly > 0) {
+        msgs.add(context.l10n.vibesEncodingOnly(encOnly, _importModel!));
+      }
     }
 
     _finish(
@@ -1215,7 +1277,9 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
     final p = before.state.params;
     final changed = p.width != base.w || p.height != base.h;
     _finish(
-      changed ? '已设为图生图底图 · 分辨率 ${base.w}×${base.h}' : '已设为图生图底图',
+      changed
+          ? context.l10n.setAsBaseImageRes(base.w, base.h)
+          : context.l10n.setAsBaseImage,
       Icons.image_outlined,
       before,
     );
@@ -1266,6 +1330,10 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
         ref.read(canvasWorkspaceProvider).activeId != before.canvasId) {
       return;
     }
+    if (ref.read(generateProvider).preciseRefsPausedByInpaint) {
+      hintSnack(context, context.l10n.v5ReferenceInpaint);
+      return;
+    }
     final hadVibes = before.state.enabledVibes > 0;
     ref
         .read(generateProvider.notifier)
@@ -1311,7 +1379,13 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
         selectionRevision: selectionRevision,
       );
     } catch (e) {
-      if (mounted) hintSnack(context, '超分失败: $e', icon: Icons.error_outline);
+      if (mounted) {
+        hintSnack(
+          context,
+          context.l10n.upscaleFailed(e.toString()),
+          icon: Icons.error_outline,
+        );
+      }
     } finally {
       if (mounted) setState(() => _upscaling = false);
     }
@@ -1359,7 +1433,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
     if (ref.read(canvasWorkspaceProvider).find(before.canvasId) == null) return;
     unawaited(ref.read(importPrefsProvider.notifier).save(_prefs));
     _writeImagePrompts(before.canvasId, positive: tags);
-    _finish('已导入反推结果到正向提示词', Icons.download_done, before);
+    _finish(context.l10n.imageImportExtracted, Icons.download_done, before);
   }
 
   @override
@@ -1384,7 +1458,9 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          _reverseTags != null ? 'AI 反推结果' : context.l10n.importImage,
+          _reverseTags != null
+              ? context.l10n.imageImportExtractTitle
+              : context.l10n.importImage,
         ),
         centerTitle: true,
       ),
@@ -1488,6 +1564,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
   }
 
   Widget _desktop(ColorScheme scheme) {
+    final l = context.l10n;
     final m = _meta;
     final reverse = _reverseTags != null;
     final checked = m == null || reverse ? <String>{} : _checkedItems(m);
@@ -1513,26 +1590,34 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
     final pos = _posOn.length;
     final params = checked.where((key) => key.startsWith('param:')).length;
     final summary = <String>[
-      if (reverse && _useReverse) '反推提示词',
+      if (reverse && _useReverse) l.desktopExtractedPrompt,
       if (!reverse) ...[
-        if (pos > 0) '正向 $pos 分区',
-        if (checked.contains('neg')) '负向提示词',
-        if (checked.contains('preset')) _presetImport ? '导入预设' : '剥离预设',
-        if (_inNai && _charChecked.isNotEmpty) '${_charChecked.length} 个角色',
-        if (_inNai && _vibeChecked.isNotEmpty) '${_vibeChecked.length} 个 Vibe',
-        if (_inLora && _loraChecked.isNotEmpty) '${_loraChecked.length} 个 LoRA',
-        if (params > 0) '$params 项参数',
+        if (pos > 0) l.imageImportPositiveSections(pos),
+        if (checked.contains('neg')) l.negativePrompt,
+        if (checked.contains('preset'))
+          _presetImport ? l.imageImportApplyPreset : l.imageImportStripPreset,
+        if (_inNai && _charChecked.isNotEmpty)
+          l.visibleCharCount(_charChecked.length),
+        if (_inNai && _vibeChecked.isNotEmpty)
+          l.ingestVibes(_vibeChecked.length),
+        if (_inLora && _loraChecked.isNotEmpty)
+          l.imageImportLoraCount(_loraChecked.length),
+        if (params > 0) l.imageImportParameterCount(params),
       ],
       if (_albumChoice.enabled && _albumChoice.target != null)
-        '切换到${ref.watch(albumsProvider).name(_albumChoice.target!.albumId)}',
+        l.imageImportSwitchAlbum(
+          ref.watch(albumsProvider).name(_albumChoice.target!.albumId, l),
+        ),
     ];
     return DesktopImportLayout(
       bytes: widget.bytes,
       fileName: widget.fileName,
       fileSize: _sizeText,
-      title: reverse ? 'AI 反推结果' : '导入图片',
+      title: reverse ? l.imageImportExtractTitle : l.importImage,
       sourceLabel: m == null ? null : _sourceLabel(m.sourceType),
-      source: _loading ? '正在读取图片…' : m?.source ?? '参考图片',
+      source: _loading
+          ? l.imageImportReading
+          : m?.source ?? l.imageImportReferenceImage,
       dimensions: _previewSize == null
           ? null
           : '${_previewSize!.$1} × ${_previewSize!.$2}',
@@ -1548,7 +1633,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
               ),
               segments: [
                 for (final pick in _ImportPick.values)
-                  ButtonSegment(value: pick, label: Text(pick.label)),
+                  ButtonSegment(value: pick, label: Text(pick.label(l))),
               ],
               selected: {?selectedPick},
               emptySelectionAllowed: true,
@@ -1574,9 +1659,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
             ? _mainBody(scheme, desktop: true)
             : ListView(
                 padding: const EdgeInsets.all(24),
-                children: const [
-                  InfoNote('这张图片没有生成参数。可以直接用作参考图，也可以用 AI 反推提示词。'),
-                ],
+                children: [InfoNote(l.imageImportNoSettings)],
               ),
       ),
       referenceActions: _desktopReferences(scheme, reverse: reverse),
@@ -1601,7 +1684,11 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
                   ? _importReverse
                   : _import,
               icon: const Icon(Icons.download_outlined, size: 18),
-              label: Text(reverse ? '导入反推提示词' : '导入所选（$count 项）'),
+              label: Text(
+                reverse
+                    ? l.imageImportExtractAction
+                    : l.imageImportSelectedCount(count),
+              ),
             ),
     );
   }
@@ -1619,13 +1706,13 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
     final selected = _posOn.length + (_useNegative ? 1 : 0);
     return _desktopGroup(
       scheme,
-      title: '提示词',
+      title: context.l10n.prompt,
       icon: Icons.notes,
       count: '$selected / $total',
       control: KeyedSubtree(
         key: const ValueKey('image-prompt-import-mode'),
         child: _SlideSeg(
-          options: [for (final mode in modes) mode.label],
+          options: [for (final mode in modes) mode.label(context.l10n)],
           index: modes.indexOf(_prefs.promptMode),
           enabled: selected > 0,
           optWidth: 64,
@@ -1635,7 +1722,10 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
         ),
       ),
       children: [
-        Text(_prefs.promptMode.description, style: context.texts.bodySmall),
+        Text(
+          _prefs.promptMode.description(context.l10n),
+          style: context.texts.bodySmall,
+        ),
         if (_showConvert) _convertRow(scheme),
         for (var i = 0; i < rows.length; i++)
           _desktopChoiceRow(
@@ -1643,7 +1733,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
             id: 'pos$i',
             title: rows.length == 1 && rows[i].isMain
                 ? context.l10n.positivePrompt
-                : '正向 · ${rows[i].name}',
+                : '${context.l10n.positiveShort} · ${promptSectionName(context.l10n, rows[i])}',
             value: singlePrompt ? imported.positive : rows[i].positive,
             selected: !_secOff.contains(i),
             toggle: () => setState(() {
@@ -1737,14 +1827,16 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
     final expanded = _expandedRows.contains(id);
     final fullText = [
       value,
-      if (negative?.isNotEmpty == true) '负向提示词\n$negative',
+      if (negative?.isNotEmpty == true)
+        '${context.l10n.negativePrompt}\n$negative',
     ].join('\n\n');
     return _desktopChoiceCard(
       scheme,
       title: [
         ?position,
         title,
-        if (negative?.isNotEmpty == true) '含负面词',
+        if (negative?.isNotEmpty == true)
+          context.l10n.imageImportNegativeIncluded,
       ].join('  ·  '),
       selectionLabel: title,
       selected: selected,
@@ -1870,7 +1962,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Checkbox(
-            semanticLabel: '全选角色',
+            semanticLabel: context.l10n.imageImportSelectCharacters,
             value: _charChecked.length == m.characters.length,
             onChanged: (v) => setState(() {
               _charChecked.clear();
@@ -1892,7 +1984,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
           _desktopChoiceRow(
             scheme,
             id: 'char$i',
-            title: matches[i]?.name ?? '角色 ${i + 1}',
+            title: matches[i]?.name ?? context.l10n.characterN(i + 1),
             position: m.useCoords == true
                 ? positionChipLabel(positions[i])
                 : 'AUTO',
@@ -1918,26 +2010,26 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
         _moduleBlocked(GenModule.img2img),
       ),
       (
-        l10nNow.preciseReference,
+        context.l10n.preciseReference,
         Icons.face_retouching_natural,
         _useAsCharRef,
         _moduleBlocked(GenModule.charRef),
       ),
       (
-        l10nNow.desktopStyleReference,
+        context.l10n.desktopStyleReference,
         Icons.palette_outlined,
         _useAsVibe,
         _moduleBlocked(GenModule.vibe),
       ),
       (
-        '2× ${l10nNow.upscaleResolution}',
+        '2× ${context.l10n.upscaleResolution}',
         Icons.open_in_full,
         _superResolve,
-        _upscaling ? '正在超分辨率…' : null,
+        _upscaling ? context.l10n.imageImportUpscaling : null,
       ),
-      if (!reverse)
+      if (!reverse && ref.watch(extendedAccessProvider))
         (
-          'AI ${l10nNow.desktopExtractPrompt}',
+          context.l10n.imageImportExtractWithAi,
           Icons.auto_awesome,
           _reverse,
           null,
@@ -1954,7 +2046,9 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
               child: Tooltip(
                 message:
                     actions[i].$4 ??
-                    (i == 3 ? 'NAI 固定 2× · 1–4 点 · 保存到当前选定图库' : actions[i].$1),
+                    (i == 3
+                        ? context.l10n.imageImportUpscaleHint
+                        : actions[i].$1),
                 child: OutlinedButton.icon(
                   key: i == 3 ? const ValueKey('desktop-import-upscale') : null,
                   style: OutlinedButton.styleFrom(
@@ -1991,7 +2085,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
           ),
         const SizedBox(height: 16),
         Text(
-          l10nNow.desktopExtractedPrompt,
+          context.l10n.desktopExtractedPrompt,
           style: context.texts.titleMedium!.copyWith(
             fontWeight: FontWeight.w600,
           ),
@@ -2218,14 +2312,22 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
                     FilledButton.tonalIcon(
                       onPressed: _switchCategory,
                       icon: const Icon(Icons.swap_horiz, size: 17),
-                      label: Text('切换到 ${categoryLabel(imageCat)} 模型'),
+                      label: Text(
+                        context.l10n.imageImportSwitchModel(
+                          categoryLabel(imageCat),
+                        ),
+                      ),
                       style: FilledButton.styleFrom(
                         visualDensity: VisualDensity.compact,
                       ),
                     )
                   else
                     Text(
-                      '${categoryLabel(imageCat)} 需要 Bot 授权登录后可用,无法切换',
+                      ref.watch(extendedAccessProvider)
+                          ? context.l10n.imageImportModelNeedsBot(
+                              categoryLabel(imageCat),
+                            )
+                          : context.l10n.modelUnavailableOnRoute,
                       style: context.texts.bodySmall!.copyWith(
                         fontSize: 11,
                         color: scheme.onSurfaceVariant,
@@ -2278,7 +2380,11 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
                   FilledButton.tonalIcon(
                     onPressed: _switchCategory,
                     icon: const Icon(Icons.swap_horiz, size: 17),
-                    label: Text('切换到 ${categoryLabel(imageCat)} 模型'),
+                    label: Text(
+                      context.l10n.imageImportSwitchModel(
+                        categoryLabel(imageCat),
+                      ),
+                    ),
                     style: FilledButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                     ),
@@ -2310,7 +2416,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
         : () => setState(() => _usePreset = !_usePreset);
     void expand() => setState(() => _presetExpanded = !_presetExpanded);
     final mode = _SlideSeg(
-      options: const ['剥离', '导入'],
+      options: [context.l10n.imageImportStrip, context.l10n.importLabel],
       index: _presetImport ? 1 : 0,
       enabled: on,
       optWidth: 52,
@@ -2320,16 +2426,18 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
     final note = hit == null
         ? context.l10n.presetNeedPrompt
         : _presetImport
-        ? '以上文本会从提示词里剥掉,档位切成「${hit.preset.name}」。'
-        : '以上文本会从提示词里剥掉,档位保持你现在选的那一档。';
+        ? context.l10n.presetStripSwitch(
+            presetDisplayName(context.l10n, hit.preset),
+          )
+        : context.l10n.presetStripKeep;
     if (desktop) {
       final preset = hit?.preset;
       return _desktopChoiceCard(
         scheme,
         title: preset == null
-            ? l10nNow.promptPresets
-            : '${l10nNow.promptPresets} · ${preset.name}',
-        selectionLabel: l10nNow.promptPresets,
+            ? context.l10n.promptPresets
+            : '${context.l10n.promptPresets} · ${presetDisplayName(context.l10n, preset)}',
+        selectionLabel: context.l10n.promptPresets,
         selected: on,
         toggle: toggle,
         expanded: _presetExpanded,
@@ -2339,7 +2447,9 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
         preview: preset == null
             ? note
             : [
-                _presetImport ? '剥离并切换到所选预设' : '剥离内嵌预设，保留当前档位',
+                _presetImport
+                    ? context.l10n.imageImportStripAndSwitch
+                    : context.l10n.imageImportStripAndKeep,
                 [
                   preset.positive,
                   preset.negative,
@@ -2390,7 +2500,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
                   const SizedBox(width: 11),
                   Expanded(
                     child: Text(
-                      l10nNow.promptPresets,
+                      context.l10n.promptPresets,
                       style: context.texts.bodyLarge!.copyWith(
                         fontWeight: FontWeight.w600,
                         color: fg,
@@ -2588,7 +2698,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
                   ),
                   const SizedBox(width: 9),
                   Text(
-                    l10nNow.desktopClaiming,
+                    context.l10n.desktopClaiming,
                     style: TextStyle(
                       fontSize: 11.5,
                       color: scheme.onSurfaceVariant,
@@ -2625,24 +2735,28 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
 
     // 副行:状态 + 权重,和 Vibe 行的参数副行同一套排版
     final weightText = lora.clipWeight == null
-        ? '权重 ${lora.weight}'
-        : '权重 ${lora.weight} · CLIP ${lora.clipWeight}';
+        ? '${context.l10n.weight} ${lora.weight}'
+        : '${context.l10n.weight} ${lora.weight} · CLIP ${lora.clipWeight}';
     final String status;
     Color statusColor = scheme.onSurfaceVariant;
     if (hit == null) {
-      status = _resolvingLoras ? '认领中' : '未认领';
+      status = _resolvingLoras
+          ? context.l10n.imageImportLoraMatching
+          : context.l10n.imageImportLoraUnmatched;
     } else if (hit.isLocal) {
-      status = hit.matchedBy == 'name' ? '名称匹配·版本可能不同' : '库中已有';
+      status = hit.matchedBy == 'name'
+          ? context.l10n.imageImportLoraNameMatch
+          : context.l10n.imageImportLoraInLibrary;
       if (hit.matchedBy == 'name') statusColor = scheme.tertiary;
     } else if (hit.isCivitai) {
       status = wrongBase
-          ? 'Civitai · 底模 ${hit.civitaiBaseModel}'
-          : 'Civitai · 导入后自动下载';
+          ? context.l10n.imageImportCivitaiBase(hit.civitaiBaseModel)
+          : context.l10n.imageImportCivitaiDownload;
       if (wrongBase) statusColor = scheme.error;
     } else {
       status = (lora.hash?.isNotEmpty ?? false)
-          ? '库中与 Civitai 都没有'
-          : '无哈希,只能靠名字找';
+          ? context.l10n.imageImportLoraNotFound
+          : context.l10n.imageImportLoraNoHash;
     }
 
     final preview = hit?.item?.previewUrl.isNotEmpty == true
@@ -3016,7 +3130,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
           for (var i = 0; i < total; i++) ...[
             _itemRow(
               scheme,
-              tag: rows[i].name,
+              tag: promptSectionName(context.l10n, rows[i]),
               tagColor: scheme.primary,
               text: rows[i].positive,
               copyWhat: context.l10n.positivePrompt,
@@ -3411,14 +3525,15 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(l10nNow.desktopPromptImportMode),
+              Text(context.l10n.desktopPromptImportMode),
               _SlideSeg(
                 enabled: enabled,
                 textStyle: ref.watch(desktopModeProvider)
                     ? context.texts.labelLarge
                     : null,
                 options: [
-                  for (final mode in ImagePromptImportMode.values) mode.label,
+                  for (final mode in ImagePromptImportMode.values)
+                    mode.label(context.l10n),
                 ],
                 index: _prefs.promptMode.index,
                 onChanged: (i) => setState(() {
@@ -3431,7 +3546,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
           ),
           const SizedBox(height: 8),
           Text(
-            _prefs.promptMode.description,
+            _prefs.promptMode.description(context.l10n),
             style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
           ),
         ],
@@ -3633,7 +3748,7 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
                       : (_hasAnySelection ? _import : null),
                   icon: const Icon(Icons.download, size: 22),
                   label: Text(
-                    l10nNow.importSelected,
+                    context.l10n.importSelected,
                     style: TextStyle(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w700,
@@ -3675,11 +3790,16 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
           _useAsCharRef,
           blocked: _moduleBlocked(GenModule.charRef),
         ),
-        if (!reverse) ...[
+        if (!reverse && ref.watch(extendedAccessProvider)) ...[
           const SizedBox(width: 8),
           // 反推走 Bot 的 tagger 服务,产出只是一串提示词,跟当前出图模型
           // 没有关系 —— 不跟着上面三个一起禁。
-          _useAsBtn(scheme, Icons.auto_awesome, '反推', _reverse),
+          _useAsBtn(
+            scheme,
+            Icons.auto_awesome,
+            context.l10n.desktopExtractPrompt,
+            _reverse,
+          ),
         ],
       ],
     );
@@ -3978,17 +4098,20 @@ class _ReverseDialogState extends ConsumerState<_ReverseDialog> {
       _running = true;
       _error = null;
     });
+    final l = context.l10n;
     try {
       final session = await ref.read(botSessionProvider.future);
       if (session == null) {
-        throw Exception('AI 反推需 Bot 后端会话,请先在「我的」里登录 Bot');
+        throw Exception(l.imageImportExtractNeedsBot);
       }
       final b64 = base64Encode(widget.bytes);
       final r = await ref
           .read(backendClientProvider)
           .wdTagger(sessionId: session.sessionId, imageBase64: b64);
       if (!r.success || r.tags.isEmpty) {
-        throw Exception(r.message.isNotEmpty ? r.message : '反推失败,请稍后重试');
+        throw Exception(
+          r.message.isNotEmpty ? r.message : l.imageImportExtractFailed,
+        );
       }
       if (!mounted) return;
       Navigator.of(context).pop(r.tags);
@@ -4005,7 +4128,7 @@ class _ReverseDialogState extends ConsumerState<_ReverseDialog> {
   Widget build(BuildContext context) {
     final scheme = context.scheme;
     return AlertDialog(
-      title: Text(l10nNow.desktopAIImageCaptioning),
+      title: Text(context.l10n.desktopAIImageCaptioning),
       content: SizedBox(
         width: double.maxFinite,
         child: Column(
@@ -4013,7 +4136,7 @@ class _ReverseDialogState extends ConsumerState<_ReverseDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              l10nNow.desktopChooseACaptioningModel,
+              context.l10n.desktopChooseACaptioningModel,
               style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 10),
@@ -4021,7 +4144,7 @@ class _ReverseDialogState extends ConsumerState<_ReverseDialog> {
               scheme,
               0,
               'pixai-tagger',
-              'Danbooru 标签体系 · 识别角色 / 画风 / 通用标签',
+              context.l10n.imageImportTaggerHint,
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
@@ -4050,7 +4173,7 @@ class _ReverseDialogState extends ConsumerState<_ReverseDialog> {
                   ),
                   const SizedBox(width: 10),
                   Text(
-                    l10nNow.desktopExtractingPrompt,
+                    context.l10n.desktopExtractingPrompt,
                     style: TextStyle(
                       fontSize: 12.5,
                       color: scheme.onSurfaceVariant,
@@ -4065,11 +4188,11 @@ class _ReverseDialogState extends ConsumerState<_ReverseDialog> {
       actions: [
         TextButton(
           onPressed: _running ? null : () => Navigator.of(context).pop(),
-          child: Text(l10nNow.cancel),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: _running ? null : _start,
-          child: Text(l10nNow.desktopExtractPromptLabel),
+          child: Text(context.l10n.desktopExtractPromptLabel),
         ),
       ],
     );

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:plana_app/core/desktop_edition.dart';
 import 'package:plana_app/core/platform/clipboard_image.dart';
 import 'package:plana_app/core/store/app_stores.dart';
 import 'package:plana_app/core/store/prefs_store.dart';
@@ -18,6 +19,7 @@ import 'package:plana_app/features/gallery/save_settings.dart';
 import 'package:plana_app/features/gallery/widgets/result_canvas.dart';
 import 'package:plana_app/features/generate/models.dart';
 import 'package:plana_app/features/inpaint/inpaint_ops.dart';
+import 'package:plana_app/l10n/l10n.dart';
 
 import 'support/pump_until.dart';
 
@@ -124,8 +126,14 @@ void main() {
     },
   );
 
-  Future<void> mount(WidgetTester tester, {bool empty = false}) async {
-    tester.view.physicalSize = const Size(360, 600);
+  Future<void> mount(
+    WidgetTester tester, {
+    bool empty = false,
+    double width = 360,
+    Locale? locale,
+    double scale = 1,
+  }) async {
+    tester.view.physicalSize = Size(width, 600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -134,6 +142,17 @@ void main() {
         container: container,
         child: MaterialApp(
           theme: AppTheme.light(),
+          locale: locale,
+          supportedLocales: kSupportedLocales,
+          localizationsDelegates: locale == null
+              ? null
+              : AppLocalizations.localizationsDelegates,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
           home: Scaffold(
             body: Column(
               children: [
@@ -179,6 +198,64 @@ void main() {
     await pumpUntil(tester, done);
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'all six canvas tools stay on one line as labels switch to icons',
+    (tester) async {
+      for (final language in ['en', 'ja', 'zh']) {
+        final locale = Locale(language);
+        final l = lookupAppLocalizations(locale);
+        await mount(tester, locale: locale, width: 1400, scale: 1.3);
+        final expectedTools = kDesktopEdition == DesktopEdition.remoteUpload
+            ? 7
+            : 6;
+        final bar = key('canvas-primary-tools');
+        final buttons = find.descendant(
+          of: bar,
+          matching: find.byType(TextButton),
+        );
+        expect(buttons, findsNWidgets(expectedTools));
+        final rowWidth = tester.getSize(bar).width;
+        final height = tester.getSize(key('canvas-top-actions')).height;
+        for (final width in [
+          rowWidth.ceilToDouble() + 32,
+          360.0,
+          250.0,
+          rowWidth.ceilToDouble() + 32,
+        ]) {
+          tester.view.physicalSize = Size(width, 600);
+          await tester.pumpAndSettle();
+          final labels = find.descendant(of: bar, matching: find.byType(Text));
+          final wide = width > 360;
+          expect(labels, wide ? findsNWidgets(expectedTools) : findsNothing);
+          expect(
+            find.text(l.canvasDirectorLabel),
+            wide ? findsOneWidget : findsNothing,
+          );
+          expect(
+            find.text(l.canvasBaseImageLabel),
+            wide ? findsOneWidget : findsNothing,
+          );
+          for (final button in buttons.evaluate()) {
+            final tool = find.byWidget(button.widget);
+            expect(
+              tester.getCenter(tool).dy,
+              closeTo(tester.getCenter(bar).dy, .01),
+            );
+            if (width >= 360) expect(tool.hitTestable(), findsOneWidget);
+          }
+          expect(tester.getSize(key('canvas-top-actions')).height, height);
+          expect(find.byTooltip(l.desktopDirectorTools), findsOneWidget);
+          expect(
+            find.byTooltip('${l.baseImageAction}\n${l.useImageAsInput}'),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        }
+      }
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets(
     'top and bottom actions fit the minimum canvas width; a remembered folder saves without another picker',

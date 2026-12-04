@@ -1,17 +1,20 @@
 import 'dart:typed_data';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter/semantics.dart' show SemanticsNode, SemanticsOwner;
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 
-class PlanaWindowsBinding extends WidgetsFlutterBinding
+class PlanaDesktopBinding extends WidgetsFlutterBinding
     with WindowsSemanticsBinding {}
 
-/// Flutter's Windows accessibility bridge assumes every submitted node belongs
-/// to the root's traversal tree. Portals can emit detached nodes in the same
-/// frame. Send only connected changes to that bridge (flutter/flutter#195144).
+class PlanaWindowsBinding extends PlanaDesktopBinding {}
+
+/// Flutter's desktop accessibility bridges (Windows UIA and macOS AXTree)
+/// assume every submitted node belongs to the root's traversal tree. Portals
+/// can emit detached nodes in the same frame. Send only connected changes to
+/// that bridge (flutter/flutter#195144, flutter/flutter#196872).
 mixin WindowsSemanticsBinding on RendererBinding {
   final _trees = Expando<WindowsSemanticsTree>();
 
@@ -77,6 +80,13 @@ class WindowsSemanticsTree {
     _changed.clear();
   }
 }
+
+@visibleForTesting
+SemanticsUpdateBuilder debugCreateWindowsSemanticsUpdateBuilder(
+  SemanticsUpdateBuilder delegate,
+  WindowsSemanticsTree tree,
+  SemanticsOwner owner,
+) => _WindowsUpdate(delegate, tree, owner);
 
 class _WindowsUpdate implements SemanticsUpdateBuilder {
   _WindowsUpdate(this.delegate, this.tree, this.owner);
@@ -163,10 +173,14 @@ class _WindowsUpdate implements SemanticsUpdateBuilder {
     required String minValue,
     required String maxValue,
   }) {
-    tree.update(
-      id,
-      childrenInTraversalOrder,
-      (builder, connected) => builder.updateNode(
+    tree.update(id, childrenInTraversalOrder, (builder, connected) {
+      final connectedSet = connected.toSet();
+      final seenHit = <int>{};
+      final hitTest = Int32List.fromList([
+        for (final child in childrenInHitTestOrder)
+          if (connectedSet.contains(child) && seenHit.add(child)) child,
+      ]);
+      builder.updateNode(
         id: id,
         flags: flags,
         actions: actions,
@@ -198,7 +212,7 @@ class _WindowsUpdate implements SemanticsUpdateBuilder {
         transform: transform,
         hitTestTransform: hitTestTransform,
         childrenInTraversalOrder: connected,
-        childrenInHitTestOrder: childrenInHitTestOrder,
+        childrenInHitTestOrder: hitTest,
         additionalActions: additionalActions,
         headingLevel: headingLevel,
         linkUrl: linkUrl,
@@ -210,7 +224,7 @@ class _WindowsUpdate implements SemanticsUpdateBuilder {
         locale: locale,
         minValue: minValue,
         maxValue: maxValue,
-      ),
-    );
+      );
+    });
   }
 }

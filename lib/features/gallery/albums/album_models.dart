@@ -92,27 +92,61 @@ class GalleryAlbum {
 class AlbumsData {
   AlbumsData({
     Iterable<GalleryAlbum> albums = const [],
+    Iterable<String> overviewOrder = const [],
     Map<String, Set<String>> memberships = const {},
     this.allPhotosCover,
   }) : albums = List.unmodifiable(albums),
+       _storedOrder = List.unmodifiable(overviewOrder),
        memberships = Map.unmodifiable({
          for (final e in memberships.entries)
            e.key: Set<String>.unmodifiable(e.value),
        });
   final List<GalleryAlbum> albums;
+  final List<String> _storedOrder;
+
+  /// The All Images entry always precedes these reorderable overview cards.
+  late final List<String> overviewOrder = List.unmodifiable(_resolveOrder());
   final Map<String, Set<String>> memberships;
   final AlbumCover? allPhotosCover;
   late final Set<String> _albumIds = {for (final album in albums) album.id};
+
+  List<String> _resolveOrder() {
+    final ids = [for (final album in albums) album.id];
+    final remaining = {favoritesId, savedGalleryId, ...ids, trashId};
+    final slots = _storedOrder.where(remaining.remove).toList();
+    if (remaining.any(isFixedGallery)) {
+      return [favoritesId, savedGalleryId, ...ids, trashId];
+    }
+    // New albums are prepended to the ordinary albums. Discard deleted IDs
+    // and retain the positions of the built-in entries when album data changes.
+    var firstAlbum = slots.indexWhere((id) => !isFixedGallery(id));
+    if (firstAlbum < 0) firstAlbum = slots.indexOf(trashId);
+    slots.insertAll(firstAlbum, ids.where(remaining.contains));
+    var i = 0;
+    return [for (final slot in slots) isFixedGallery(slot) ? slot : ids[i++]];
+  }
+
+  AlbumsData withOverviewOrder(List<String> order) {
+    final byId = {for (final album in albums) album.id: album};
+    return copyWith(
+      albums: [for (final id in order) ?byId[id]],
+      overviewOrder: order,
+    );
+  }
+
   GalleryAlbum? album(String? id) =>
       albums.where((a) => a.id == id).firstOrNull;
   bool exists(String? id) => id == null || _albumIds.contains(id);
-  String name(String? id) => id == favoritesId
-      ? favoritesName
-      : id == savedGalleryId
-      ? l10nNow.statusSaved
-      : id == trashId
-      ? trashName
-      : album(id)?.name ?? allPhotosName;
+  String name(String? id, [AppLocalizations? strings]) {
+    final l = strings ?? l10nNow;
+    return switch (id) {
+      favoritesId => l.favorites,
+      savedGalleryId => l.statusSaved,
+      trashId => l.trashName,
+      _ => album(id)?.name ?? l.desktopAllImages,
+    };
+  }
+
   bool contains(String? albumId, String imageId) =>
       albumId == null ||
       (exists(albumId) && (memberships[imageId]?.contains(albumId) ?? false));
@@ -129,11 +163,13 @@ class AlbumsData {
 
   AlbumsData copyWith({
     Iterable<GalleryAlbum>? albums,
+    Iterable<String>? overviewOrder,
     Map<String, Set<String>>? memberships,
     AlbumCover? allPhotosCover,
     bool clearAllCover = false,
   }) => AlbumsData(
     albums: albums ?? this.albums,
+    overviewOrder: overviewOrder ?? this.overviewOrder,
     memberships: memberships ?? this.memberships,
     allPhotosCover: clearAllCover
         ? null
@@ -215,6 +251,7 @@ class AlbumsData {
   Map<String, Object?> toJson() => {
     'v': 1,
     'albums': [for (final a in albums) a.toJson()],
+    'overviewOrder': overviewOrder,
     'memberships': {
       for (final e in memberships.entries) e.key: e.value.toList(),
     },
@@ -252,6 +289,9 @@ class AlbumsData {
     }
     return AlbumsData(
       albums: albums,
+      overviewOrder: raw['overviewOrder'] is List
+          ? (raw['overviewOrder'] as List).whereType<String>()
+          : const [],
       allPhotosCover: AlbumCover.parse(raw['allPhotosCover']),
       memberships: {
         for (final e in (raw['memberships'] as Map).entries)

@@ -9,6 +9,1285 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get vaultSetupPassword => '加密口令（至少 12 个字符）';
+
+  @override
+  String get vaultSetupRepeat => '再次输入口令';
+
+  @override
+  String get vaultSetupTitle => '开启加密备份';
+
+  @override
+  String get vaultFirstSetup => '首次建库';
+
+  @override
+  String get vaultSetupSubtitle => '为你的云端加密库设置专属口令';
+
+  @override
+  String get vaultFirstTitle => '首次开启无需恢复文件';
+
+  @override
+  String get vaultFirstBody => '下一步会生成恢复码，并可保存离线恢复文件。忘记口令或云端密钥文件丢失时，可用它们找回备份。';
+
+  @override
+  String get vaultSetupAction => '创建并生成恢复码';
+
+  @override
+  String get vaultMissingBadge => '密钥缺失';
+
+  @override
+  String get vaultMissingSubtitle => '无法自动解锁云端加密库';
+
+  @override
+  String get vaultMissingTitle => '云端缺少密钥文件（evault.json）';
+
+  @override
+  String get vaultMissingBody => '请选择此前保存的离线恢复文件并输入恢复码，找回这个加密库的密钥。已有备份可以继续使用。';
+
+  @override
+  String get vaultNoFile => '暂时没有离线恢复文件？';
+
+  @override
+  String get vaultContinueCompatible => '继续使用兼容模式';
+
+  @override
+  String get vaultRecoverTitle => '离线恢复并重设口令';
+
+  @override
+  String get vaultRecoverSubtitle => '验证恢复文件后自设新口令，原有云端备份保持可用';
+
+  @override
+  String get vaultRecoveryStep => '导入原有恢复文件与恢复码';
+
+  @override
+  String get vaultNewPassStep => '为这个加密库设置新口令';
+
+  @override
+  String get vaultRecoveryFileHint => '选择此前导出的 plana-recovery-*.json';
+
+  @override
+  String get vaultCodeHint => '输入恢复码中的 40 位十六进制字符，可保留连字符';
+
+  @override
+  String get vaultPasswordHint => '输入一段好记的长口令';
+
+  @override
+  String get vaultRepeatHint => '再输入一次以防拼错';
+
+  @override
+  String get vaultMatch => '两次输入一致';
+
+  @override
+  String get vaultMismatch => '两次口令不一致';
+
+  @override
+  String get vaultResetAction => '恢复并重设口令';
+
+  @override
+  String get backupChooseSections => '选择同步内容';
+
+  @override
+  String backupSelection(int count, int total) {
+    return '已选 $count / $total 项';
+  }
+
+  @override
+  String backupApproximate(String size) {
+    return '约 $size';
+  }
+
+  @override
+  String get backupSelectOne => '请至少勾选 1 项';
+
+  @override
+  String get backupPlanaUploadHint => '将所选分类上传至 Plana 云端，可继续在后台备份';
+
+  @override
+  String get backupPlanaRestoreHint => '从 Plana 云端拉取数据，按 ID 与本机内容合并';
+
+  @override
+  String get backupDriveUploadHint => '对比电脑与云端差异，增量上传并同步两端变更';
+
+  @override
+  String get backupDriveRestoreHint => '从 Google 云端硬盘的最新备份恢复到当前电脑';
+
+  @override
+  String get backupReplaceSubtitle => '用当前电脑的清单替换 Google 云端硬盘中所选分类的记录';
+
+  @override
+  String get backupMergeTitle => '双向智能合并说明';
+
+  @override
+  String get backupReplaceWarning => '覆盖云端 · 谨慎操作';
+
+  @override
+  String get backupCloudOnlyRemoved => '仅在云端的条目将被移除';
+
+  @override
+  String get backupWillReplace => '云端清单将被本机替换';
+
+  @override
+  String get backupStartAction => '开始备份';
+
+  @override
+  String get backupRestoreAction => '开始恢复';
+
+  @override
+  String get backupReplaceAction => '确认覆盖云端';
+
+  @override
+  String get vaultImportCompatible => '从兼容备份导入';
+
+  @override
+  String get vaultImportHint => '将旧版手机的备份合并到本机。随后可用「备份到 Google 云端硬盘」写入加密库。';
+
+  @override
+  String get vaultTitle => '加密备份';
+
+  @override
+  String get vaultOff => '兼容模式';
+
+  @override
+  String get vaultOn => '已启用加密';
+
+  @override
+  String get vaultIntro => '加密保护灵感、预览图和 Vibe。旧版手机只读写兼容模式的备份，两种模式分别保留记录。';
+
+  @override
+  String get vaultCreate => '创建加密库';
+
+  @override
+  String get vaultUnlock => '解锁加密库';
+
+  @override
+  String get vaultPassword => '备份口令';
+
+  @override
+  String get vaultNewPassword => '新口令（至少 12 个字符）';
+
+  @override
+  String get vaultRepeat => '再次输入新口令';
+
+  @override
+  String get vaultPassHint => '请使用至少 12 个字符，并确认两次输入一致。';
+
+  @override
+  String get vaultCode => '恢复码';
+
+  @override
+  String get vaultKeepCode => '请将恢复码保存在安全的离线位置。下方的恢复文件需与恢复码配合，云端密钥文件丢失时也能找回备份。';
+
+  @override
+  String get vaultSaveRecovery => '保存恢复文件';
+
+  @override
+  String get vaultSavedRecovery => '恢复文件已保存';
+
+  @override
+  String get vaultSavedCode => '我已保存恢复码';
+
+  @override
+  String get vaultEnable => '启用加密备份';
+
+  @override
+  String get vaultSwitch => '切换到兼容模式';
+
+  @override
+  String get vaultSwitchHint => '下一次备份会以明文写入兼容模式。已有加密备份会保留。';
+
+  @override
+  String get vaultChange => '更换口令';
+
+  @override
+  String get vaultChangeHint => '用当前口令或恢复码验证，再设置新口令。已备份文件无需重新上传。';
+
+  @override
+  String get vaultRecover => '使用离线恢复文件';
+
+  @override
+  String get vaultChooseFile => '选择离线恢复文件';
+
+  @override
+  String get vaultRepairHint => '选择这个加密库的恢复文件并输入恢复码，再为同一批备份设置新口令。';
+
+  @override
+  String get vaultDeviceHint => '此设备使用系统安全存储记住密钥。';
+
+  @override
+  String get vaultUnlockFailed => '验证失败，请检查口令、恢复码或备份文件是否完整。';
+
+  @override
+  String get vaultLockedHint => '请打开「加密备份」解锁这个设备。';
+
+  @override
+  String get vaultMissing => '云端缺少密钥文件，请使用这个加密库的离线恢复文件。';
+
+  @override
+  String get vaultAmbiguous => '发现多个密钥文件，请用对应的恢复文件选择加密库。';
+
+  @override
+  String get vaultWrong => '恢复文件或密钥与此账号的加密库不匹配。';
+
+  @override
+  String get vaultInvalid => '加密文件格式、完整性或版本校验失败。请检查文件后重试。';
+
+  @override
+  String get quickInspirationButton => '快捷灵感弹窗按钮';
+
+  @override
+  String get quickInspirationButtonHint => '在提示词和角色提示词旁显示灵感库按钮。';
+
+  @override
+  String get removeCurrentImage => '移除当前图片';
+
+  @override
+  String get selectInspiration => '选择灵感';
+
+  @override
+  String get selectCharacter => '选择角色';
+
+  @override
+  String get replaceCharacter => '替换角色';
+
+  @override
+  String replaceFromInspiration(String name) {
+    return '使用「$name」的提示词替换当前角色的提示词？';
+  }
+
+  @override
+  String get quickAvatarHint => '点击预览，右键更换角色';
+
+  @override
+  String get promptTabPositive => '提示';
+
+  @override
+  String get promptTabNegative => '排除';
+
+  @override
+  String get enterPromptHint => '输入提示词…';
+
+  @override
+  String get expandPrompt => '展开提示词';
+
+  @override
+  String get collapsePrompt => '收起提示词';
+
+  @override
+  String get tapExpandPrompt => '点击展开编辑提示词…';
+
+  @override
+  String get selectSection => '选择分区';
+
+  @override
+  String get sectionPrompt => '分区提示词';
+
+  @override
+  String get expandSectionPrompt => '展开分区提示词';
+
+  @override
+  String get collapseSectionPrompt => '收起分区提示词';
+
+  @override
+  String get disableSection => '停用分区';
+
+  @override
+  String get enableSection => '启用分区';
+
+  @override
+  String get expandCharacterPrompt => '展开角色提示词';
+
+  @override
+  String get collapseCharacterPrompt => '收起角色提示词';
+
+  @override
+  String get avatarUnavailable => '这张角色图片暂时无法读取';
+
+  @override
+  String get chooseSaveFolder => '选择保存文件夹';
+
+  @override
+  String get continueProcessing => '继续处理';
+
+  @override
+  String get useImageAsInput => '将当前图片放入图生图';
+
+  @override
+  String get noImg2img => '当前模型不支持图生图';
+
+  @override
+  String get loadingImageUi => '正在载入';
+
+  @override
+  String get baseImageAction => '用作基础图像';
+
+  @override
+  String get canvasDirectorLabel => '导演工具';
+
+  @override
+  String get canvasBaseImageLabel => '基础图像';
+
+  @override
+  String get saveArtworkUi => '保存作品';
+
+  @override
+  String get allTimeUi => '全部时间';
+
+  @override
+  String get noGroupUi => '不分组';
+
+  @override
+  String get groupUi => '分组';
+
+  @override
+  String get backToGalleryList => '返回图库列表';
+
+  @override
+  String get autoByDate => '按日期自动';
+
+  @override
+  String get viewEveryImage => '查看所有图片';
+
+  @override
+  String get browseSaveHere => '浏览并保存到这里';
+
+  @override
+  String get selectedDateUi => '已选日期';
+
+  @override
+  String get pleaseChoose => '请选择';
+
+  @override
+  String get roundBrushUi => '圆形刷';
+
+  @override
+  String get squareBrushUi => '方形刷';
+
+  @override
+  String get rectSelectUi => '框选';
+
+  @override
+  String get edgeTopUi => '上';
+
+  @override
+  String get edgeBottomUi => '下';
+
+  @override
+  String get edgeLeftUi => '左';
+
+  @override
+  String get edgeRightUi => '右';
+
+  @override
+  String get edgeInteger => '请输入非负整数';
+
+  @override
+  String get edgeHelp => '每边向上取整到 64 像素；新增区域自动加蒙版。再次打开可继续添加。';
+
+  @override
+  String get globalTextSize => '全局字体大小';
+
+  @override
+  String get pageAlignUi => '页面对齐方式';
+
+  @override
+  String get navBarUi => '导航栏';
+
+  @override
+  String get hideAiTopHint => '关掉后顶部导航不再显示 AI 入口';
+
+  @override
+  String get collapsePromptOption => '提示词卡片折叠';
+
+  @override
+  String get collapsePromptOptionHint => '允许折叠主体、分区和角色提示词，关闭后卡片始终展开';
+
+  @override
+  String get compactRolesHint => '收起头像预览，保留名称、位置与提示词';
+
+  @override
+  String get botUnauthorizedUi => '未授权';
+
+  @override
+  String get expiresOnUi => '有效期至';
+
+  @override
+  String get backendUi => '后端';
+
+  @override
+  String get revokeUi => '解除';
+
+  @override
+  String get noBotHint => '尚未授权 Bot,当前无法生成';
+
+  @override
+  String get useBotGeneration => '使用 Bot 账户生成图片,需按月结算费用';
+
+  @override
+  String get relayUiTitle => 'NovelAI 云端转发';
+
+  @override
+  String get relayUiHint =>
+      '没有本机代理且直连 NovelAI 失败时，可通过 Plana 的 Cloudflare 中转访问官方接口。账号令牌与请求内容会经由该服务。已有 Clash 等本机代理时通常保持关闭。';
+
+  @override
+  String get relayActiveUi => '当前通过 Cloudflare 云端转发访问 NovelAI 官方接口。';
+
+  @override
+  String get systemProxyUi => '当前正使用运行环境提供的系统代理。';
+
+  @override
+  String get directActiveUi => '当前为直连模式（未启用应用内本机代理与云端转发）。';
+
+  @override
+  String get rulesSettingsTab => '资料与规则';
+
+  @override
+  String get chatReadingUi => '阅读与回复';
+
+  @override
+  String get chatTextSizeHint => '对话消息的文字大小';
+
+  @override
+  String get saveInlineHint => '生成图片仍会保存至图库';
+
+  @override
+  String get sidebarImagesUi => '侧栏图片按钮';
+
+  @override
+  String get sidebarFilesHint => '在创作页侧栏显示文件选择按钮，支持多选';
+
+  @override
+  String get sidebarHistHint => '在创作页侧栏显示历史图片按钮';
+
+  @override
+  String get sidebarPasteHint => '在创作页侧栏显示图片粘贴按钮';
+
+  @override
+  String get ocReferenceUi => 'OC 引用';
+
+  @override
+  String get chatMemoryUi => '对话记忆';
+
+  @override
+  String get promptResultUi => '提示词结果';
+
+  @override
+  String get promptTextOnlyHint => '提示词只显示为文本，不导入也不出图';
+
+  @override
+  String get autoActionsUi => '自动操作';
+
+  @override
+  String get autoWriteHint => '生成的提示词自动写回创作页';
+
+  @override
+  String get autoDrawHint => '提示词完成后立即生成图片';
+
+  @override
+  String get referenceDataUi => '参考资料';
+
+  @override
+  String get creationRulesUi => '创作规则';
+
+  @override
+  String get recordUi => '记录';
+
+  @override
+  String get saveChatLogHint => '保存当前对话的请求与回复';
+
+  @override
+  String get allowAiNegative => '允许 AI 修改负面提示词';
+
+  @override
+  String get allowAiNegativeHint => '允许导入和直接生成使用 AI 的全局负面提示词';
+
+  @override
+  String get importDestHint => '手动导入和自动写入使用同一位置';
+
+  @override
+  String get closeTempChat => '关闭临时聊天';
+
+  @override
+  String get sendShortcutUi => '发送 (Enter) · Shift + Enter 换行';
+
+  @override
+  String get preparingImages => '正在准备图片…';
+
+  @override
+  String get emptyHistoryFilter => '没有匹配的会话';
+
+  @override
+  String get historyEmptyHint => '还没有历史会话\\n普通聊天开始后会显示在这里。';
+
+  @override
+  String get unpinUi => '取消置顶';
+
+  @override
+  String get pinUi => '置顶';
+
+  @override
+  String get emptyRequired => '待填写';
+
+  @override
+  String get optionalParen => '(可选)';
+
+  @override
+  String get exampleCharacter => '例如: 1girl, cat ears, white hair';
+
+  @override
+  String get exampleScene => '例如: cherry blossoms, garden, sunlight';
+
+  @override
+  String get ocPreviewHint => '建议竖图 832×1216,用于展示角色全身';
+
+  @override
+  String get stylePreviewHint => '横图 1216×832 · 四格画风样例,首张为封面';
+
+  @override
+  String get portraitHint => '建议竖图 832×1216';
+
+  @override
+  String get landscapeHint => '建议横图 1216×832';
+
+  @override
+  String get sceneSizeHint => '建议方图 1024×1024,展示场景氛围';
+
+  @override
+  String get linkBotHint => '公共库需要 Bot 授权';
+
+  @override
+  String get publicUnavailable => '公共库加载失败';
+
+  @override
+  String get emptyPublic => '公共库暂无内容';
+
+  @override
+  String noneInCategory(String category) {
+    return '还没有$category';
+  }
+
+  @override
+  String noCategoryMatches(String category) {
+    return '没有匹配的$category';
+  }
+
+  @override
+  String newInCategory(String category) {
+    return '新建$category';
+  }
+
+  @override
+  String editInCategory(String category) {
+    return '编辑$category';
+  }
+
+  @override
+  String nameInCategory(String category) {
+    return '给$category起个名字';
+  }
+
+  @override
+  String sortModeTip(String mode) {
+    return '排序:$mode';
+  }
+
+  @override
+  String aliasesAdded(int n) {
+    return '（已加 $n 个）';
+  }
+
+  @override
+  String movePickedUi(int n) {
+    return '移动 ($n)';
+  }
+
+  @override
+  String copyPickedUi(int n) {
+    return '复制 ($n)';
+  }
+
+  @override
+  String pasteImageShortcut(String shortcut) {
+    return '从剪贴板粘贴图片 ($shortcut)';
+  }
+
+  @override
+  String imageSizeUi(int width, int height) {
+    return '尺寸 $width×$height';
+  }
+
+  @override
+  String get expandHistoryUi => '展开历史';
+
+  @override
+  String historyCountUi(int n) {
+    return '历史 · $n';
+  }
+
+  @override
+  String historyPartUi(int n, int total) {
+    return '历史 · $n / $total';
+  }
+
+  @override
+  String expandEdgeMore(String edge) {
+    return '$edge增加 64 像素';
+  }
+
+  @override
+  String expandEdgeLess(String edge) {
+    return '$edge减少 64 像素';
+  }
+
+  @override
+  String get aiSectionTarget => 'AI 专属分区';
+
+  @override
+  String get appendMainTarget => '加到主提示词后方';
+
+  @override
+  String get bothLibrariesUi => '本地库 + 公共库';
+
+  @override
+  String get unusedLibrariesHint => '完全不使用你的灵感库内容';
+
+  @override
+  String get localLibraryHint => '使用你在灵感库中创建和收藏的内容';
+
+  @override
+  String get bothLibrariesHint => '使用本地和公共库的所有内容';
+
+  @override
+  String get desktopDragPhotoHint => '长按 0.2 秒进入多选；右键图片可预览、复用参数、保存或删除';
+
+  @override
+  String get mobilePhotoHint => '长按一张图可放大预览,并导入 / 保存 / 删除';
+
+  @override
+  String emptyCategoryNew(String category) {
+    return '还没有$category,点右上角 + 新建';
+  }
+
+  @override
+  String localCategoryTitle(String category) {
+    return '我的$category';
+  }
+
+  @override
+  String publicCategoryTitle(String category) {
+    return '公共$category';
+  }
+
+  @override
+  String favoriteCategoryTitle(String category) {
+    return '收藏的$category';
+  }
+
+  @override
+  String visibleEntriesCount(int n) {
+    return '$n 个条目';
+  }
+
+  @override
+  String visibleCharCount(int n) {
+    return '$n 个角色';
+  }
+
+  @override
+  String localProxyAddress(String address) {
+    return '已启用本机代理：$address';
+  }
+
+  @override
+  String saveFolderStatus(String folder) {
+    return '保存到：$folder';
+  }
+
+  @override
+  String get clickFolderHint => '点击更换文件夹';
+
+  @override
+  String get chooseAssetName => '选择作品保存文件夹';
+
+  @override
+  String selectionMetaReadFail(String error) {
+    return '读取图片失败：$error';
+  }
+
+  @override
+  String historyImageReadFail(String error) {
+    return '读取历史图片失败：$error';
+  }
+
+  @override
+  String readMetaFail(String error) {
+    return '读取失败：$error';
+  }
+
+  @override
+  String get chooseIncidentSession => '选择要导出的会话';
+
+  @override
+  String assistantImageLimit(int n) {
+    return '每条消息最多添加 $n 张图片';
+  }
+
+  @override
+  String assistantImageNumber(int n) {
+    return '图片 $n';
+  }
+
+  @override
+  String assistantAttachedCount(int n) {
+    return '已添加 $n 张图片';
+  }
+
+  @override
+  String assistantImageName(int n, String name) {
+    return '图片 $n：$name';
+  }
+
+  @override
+  String assistantAttachmentTitle(int n, int total) {
+    return '消息附图 $n / $total';
+  }
+
+  @override
+  String removeNamedImage(String label) {
+    return '移除$label';
+  }
+
+  @override
+  String get chooseImageUpdate => '当前应用无法打开文件选择器，请更新应用后重试';
+
+  @override
+  String get chooseImageRetry => '无法打开图片选择器，请重试';
+
+  @override
+  String get clipboardImageFailed => '无法读取剪贴板图片';
+
+  @override
+  String get editAskLaterHint => '保存后会从这条提问重新回答，并替换之后的对话。已导入创作页的内容保留。';
+
+  @override
+  String get editAskHint => '保存后会从这条提问重新回答。';
+
+  @override
+  String get editAnswerHint => '保存回复正文，之后续聊会使用修改后的内容。';
+
+  @override
+  String get editAskLabel => '提问内容';
+
+  @override
+  String get editAnswerLabel => '回复正文';
+
+  @override
+  String get saveAndAnswer => '保存并重新回答';
+
+  @override
+  String get proxyOcrLength => '识别内容过长，请只截取代理端口区域';
+
+  @override
+  String get proxyImageAddress => '截图 / 文本中的地址';
+
+  @override
+  String get proxyHostPort => '主机与端口';
+
+  @override
+  String get proxyLocalMixed => 'HTTP / Mixed 端口（本机）';
+
+  @override
+  String get proxyMaxScreenshot => '请使用一张不超过 32 MB 的代理设置截图';
+
+  @override
+  String get proxyNoOcr => '此平台暂不支持截图识别，可以复制代理地址后粘贴';
+
+  @override
+  String get proxyCropScreenshot => '截图过大，请只截取代理端口区域后重试';
+
+  @override
+  String get proxyOcrBusy => '正在识别，请稍后重试';
+
+  @override
+  String get proxyOcrUnavailable =>
+      'Windows 文字识别暂不可用，请检查系统 OCR 语言组件；也可复制文字地址后粘贴';
+
+  @override
+  String get proxyOcrFailed => '截图识别失败，请重新截图或粘贴文字地址';
+
+  @override
+  String get proxyClipReadFailed => '剪贴板暂不可读，请重新复制截图后重试';
+
+  @override
+  String get proxyOneScreenshot => '请一次只复制一张代理设置截图';
+
+  @override
+  String get proxyImageTooLarge => '截图不能超过 32 MB';
+
+  @override
+  String get proxyHttpAddress => '请填写 http://主机:端口，使用 Clash 的 HTTP / Mixed 端口';
+
+  @override
+  String get proxyInvalidPort => '地址需包含主机和 1–65535 的端口，不含路径、账号或密码';
+
+  @override
+  String get proxyAuthRequired => '代理要求身份验证；请使用无需账号密码的本机 HTTP / Mixed 端口。';
+
+  @override
+  String proxyProbeResponse(int status) {
+    return '已通过代理收到目标响应（HTTP $status）。这不代表账号或生成可用。';
+  }
+
+  @override
+  String get proxyProbeTimeout => '连接超时，请检查 Clash 是否运行、端口及节点是否可用。';
+
+  @override
+  String get proxyProbeOffline => '无法连接，请检查 Clash 是否运行、HTTP / Mixed 地址与端口是否正确。';
+
+  @override
+  String get proxyProbeTls => '安全连接失败，请检查节点和证书；未跳过证书验证。';
+
+  @override
+  String get proxyProbeFailed => '代理未能建立连接，请检查 HTTP / Mixed 端口、节点及代理认证设置。';
+
+  @override
+  String get codexCreatedSection => '已创建分区并导入';
+
+  @override
+  String codexOverflowCharacters(int count) {
+    return '另 $count 个超出上限';
+  }
+
+  @override
+  String get clipboardCopyUi => '复制到剪贴板';
+
+  @override
+  String organizedImagesUi(int count) {
+    return '已整理 $count 张';
+  }
+
+  @override
+  String get phoneAlbumUi => '手机相册';
+
+  @override
+  String get superSourceLimit => '超分辨率：源图最多 3,145,728 像素';
+
+  @override
+  String superCostFolder(int cost) {
+    return '固定 2× · $cost 点 · 保存到当前选定图库';
+  }
+
+  @override
+  String get cannotEnlargeUi => '当前图片不可放大';
+
+  @override
+  String get noMagnificationUi => '无可用倍率';
+
+  @override
+  String seedAppliedUi(String seed) {
+    return '已应用种子 $seed';
+  }
+
+  @override
+  String seedAppliedCopiedUi(String seed) {
+    return '已应用并复制种子 $seed';
+  }
+
+  @override
+  String get proxyToggleUnsaved => '开关已在本次运行生效，但保存失败，重启可能丢失。请检查磁盘后重试。';
+
+  @override
+  String get proxyOptionsSaved => '已保存并应用。新请求使用当前设置，进行中的任务和连接不会被重启。';
+
+  @override
+  String get proxyOptionsUnsaved => '已在本次运行生效，但保存失败，重启可能丢失。请检查磁盘后重新保存。';
+
+  @override
+  String get proxyAddressNotFound =>
+      '未找到 HTTP / Mixed 代理地址。请截取端口设置区域，或复制完整地址后粘贴。';
+
+  @override
+  String proxyAddressFilled(String address) {
+    return '已填入 $address，确认后点「保存并应用」。';
+  }
+
+  @override
+  String get proxyReadAgain => '读取失败，请重新复制截图或代理地址后重试';
+
+  @override
+  String get proxyClipboardEmpty => '剪贴板中没有截图或文字地址，请先复制代理设置截图或地址';
+
+  @override
+  String get proxyTestIncomplete => '测试未完成，请检查代理地址后重试。';
+
+  @override
+  String get proxyPasteLabel => '粘贴识别';
+
+  @override
+  String get proxySaveApply => '保存并应用';
+
+  @override
+  String get proxyTestBusy => '测试中…';
+
+  @override
+  String get proxyTestButton => '测试代理';
+
+  @override
+  String get proxyNameManual => '显示名称：已手动指定';
+
+  @override
+  String get proxyNameGeneric => '未识别出具体代理软件，暂显示为「代理软件」';
+
+  @override
+  String proxyNameDetected(String name) {
+    return '已自动识别为 $name';
+  }
+
+  @override
+  String get relayContinuousTitle => '无限循环生成';
+
+  @override
+  String relayContinuousCharge(String price) {
+    return '每张按 $price 计费，将持续生成直到停止。';
+  }
+
+  @override
+  String relayPricesShared(String v5, String earlier) {
+    return '每张 · V5 $v5 · V4.5 及更早 $earlier';
+  }
+
+  @override
+  String relayPricesSeparate(String v5, String v45, String earlier) {
+    return '每张 · V5 $v5 · V4.5 $v45 · 更早 $earlier';
+  }
+
+  @override
+  String get artworkFolder => '作品文件夹';
+
+  @override
+  String get openingFolder => '正在打开…';
+
+  @override
+  String autoSavePath(String path) {
+    return '自动保存：$path';
+  }
+
+  @override
+  String cannotOpenArtFolder(String path) {
+    return '无法打开作品文件夹，请检查目录是否可用：$path';
+  }
+
+  @override
+  String get promptTokenPriceQuery => '查询价格…';
+
+  @override
+  String get noQuote => '价格暂不可用';
+
+  @override
+  String get relayUnavailableUi => '中转不可用';
+
+  @override
+  String get relayDisabledUi => '中转未启用';
+
+  @override
+  String get metaChooseImage => '选择要处理的图片';
+
+  @override
+  String get metaInFolder => '选择输入文件夹';
+
+  @override
+  String get metaOutFolder => '选择输出文件夹';
+
+  @override
+  String metaFolderError(String error) {
+    return '无法选择文件夹：$error';
+  }
+
+  @override
+  String metaReadFolderError(String error) {
+    return '无法读取输入文件夹：$error';
+  }
+
+  @override
+  String get metaStripping => '正在清除元数据…';
+
+  @override
+  String get metaWriting => '正在写入元数据…';
+
+  @override
+  String get metaOneExported => '已导出 1 张';
+
+  @override
+  String metaExportFailed(String error) {
+    return '导出失败：$error';
+  }
+
+  @override
+  String get metaPreparing => '准备处理…';
+
+  @override
+  String metaFailed(String error) {
+    return '处理失败：$error';
+  }
+
+  @override
+  String get metaCopyPath => '请复制输出路径，在资源管理器中打开';
+
+  @override
+  String metaOpenFolderError(String error) {
+    return '无法打开文件夹：$error';
+  }
+
+  @override
+  String get metaReadImage => '读取图片元数据';
+
+  @override
+  String get metaAddBatch => '加入批量处理';
+
+  @override
+  String get metaCurrentImage => '当前图片';
+
+  @override
+  String get metaNoImage => '尚未选择图片 · PNG / JPEG / WebP';
+
+  @override
+  String get metaPreviewHint => '选择图片后显示预览';
+
+  @override
+  String get metaNoParams => '未检测到生成参数，可以直接填写新参数';
+
+  @override
+  String metaReadSource(String source) {
+    return '已读取 $source 的生成参数';
+  }
+
+  @override
+  String get metaGuidance => '引导强度';
+
+  @override
+  String get metaNoise => '噪声强度';
+
+  @override
+  String get metaInputFolder => '输入文件夹';
+
+  @override
+  String get metaOutputFolder => '输出文件夹';
+
+  @override
+  String get metaFolderHint => '选择或粘贴文件夹路径';
+
+  @override
+  String get metaDefaultFolder => '留空则使用输入文件夹';
+
+  @override
+  String get metaSaveLocation => '选择保存位置';
+
+  @override
+  String get metaInputImages => '输入图片';
+
+  @override
+  String get metaOutputDir => '输出目录';
+
+  @override
+  String get metaProcessMode => '处理内容';
+
+  @override
+  String get metaStripHint => '清除生成参数和隐藏元数据';
+
+  @override
+  String get metaExportTemplate => '导出模板';
+
+  @override
+  String get metaActiveTemplate => '当前模板';
+
+  @override
+  String get metaDefaultTemplate => '默认模板';
+
+  @override
+  String get metaNewTemplate => '新建模板';
+
+  @override
+  String get metaRenameTemplate => '重命名模板';
+
+  @override
+  String get metaDeleteTemplate => '删除模板';
+
+  @override
+  String get metaTemplateName => '模板名称';
+
+  @override
+  String get metaDuplicateTemplate => '已有同名模板';
+
+  @override
+  String metaDeleteTemplateQ(String name) {
+    return '删除「$name」？';
+  }
+
+  @override
+  String get metaTemplateUse => '修改会自动保存。图库自定义导出和批量自定义写入使用当前模板。';
+
+  @override
+  String get metaApplyTemplate => '套用导出模板';
+
+  @override
+  String get metaSaveAsTemplate => '存为导出模板';
+
+  @override
+  String metaAppliedTemplate(String name) {
+    return '已套用「$name」';
+  }
+
+  @override
+  String metaTemplateActivated(String name) {
+    return '已将「$name」设为当前导出模板';
+  }
+
+  @override
+  String metaWriteTemplateHint(String name) {
+    return '将当前导出模板「$name」写入所选图片';
+  }
+
+  @override
+  String get metaFieldRequired => '请填写此项';
+
+  @override
+  String metaIntegerMinimum(int min) {
+    return '请输入不小于 $min 的整数';
+  }
+
+  @override
+  String get metaNonnegativeNumber => '请输入不小于 0 的数值';
+
+  @override
+  String metaInvalidFields(String fields) {
+    return '请检查这些参数：$fields';
+  }
+
+  @override
+  String get metaPreviewEmpty => '选择输入文件夹或从历史选图，在这里预览图片';
+
+  @override
+  String get metaPreviewNoFiles => '没有图片，请确认路径后刷新（不含子文件夹）';
+
+  @override
+  String get metaResults => '处理结果';
+
+  @override
+  String get metaCancelling => '正在完成当前图片，随后取消…';
+
+  @override
+  String metaDestination(String folder) {
+    return '实际输出：$folder';
+  }
+
+  @override
+  String get metaChooseFolderFirst => '请先选择文件夹';
+
+  @override
+  String get metaStartBatch => '开始批量处理';
+
+  @override
+  String metaBatchSelected(int total, int n) {
+    return '图片预览 · $total 张 · 已选 $n';
+  }
+
+  @override
+  String metaSavedAt(String folder) {
+    return '保存位置：$folder';
+  }
+
+  @override
+  String metaFailureDetails(int n) {
+    return '失败详情（$n）';
+  }
+
+  @override
+  String metaExportCount(int n) {
+    return '已导出 $n 张';
+  }
+
+  @override
+  String metaFailures(int n) {
+    return '$n 张失败';
+  }
+
+  @override
+  String get weightSdPrompt => 'SD 提示词';
+
+  @override
+  String get weightNaiPrompt => 'NAI 提示词';
+
+  @override
+  String get weightSdResult => 'SD 转换结果';
+
+  @override
+  String get weightNaiResult => 'NAI 转换结果';
+
+  @override
+  String get weightMacShortcut => '⌘Enter 转换';
+
+  @override
+  String get weightWinShortcut => 'Ctrl+Enter 转换';
+
+  @override
+  String get editAsText => '切换文本编辑';
+
+  @override
+  String get editAsTags => '切换标签视图';
+
+  @override
+  String get routeDirect => '本机直连：Plana → NovelAI';
+
+  @override
+  String get routeEnvironment => '代理软件（环境代理）';
+
+  @override
+  String get routeCloudflare => 'Cloudflare 转发';
+
+  @override
+  String get recentSessionHistory => '保留最近会话的简要记录';
+
+  @override
+  String get recentSessionHistoryHint => '在本机记录切页、生图、窗口状态和明显较慢的图库操作，供反馈时导出。';
+
+  @override
+  String get exportIncidentReport => '导出诊断报告';
+
+  @override
+  String get exportIncidentReportHint =>
+      '选择本次运行或最近四次已结束的会话，将操作经过和当时可用的环境信息保存为 ZIP。';
+
+  @override
+  String get noPreviousSession => '暂时没有可导出的会话。';
+
+  @override
+  String get currentDiagnosticSession => '本次运行';
+
+  @override
+  String get incompleteDiagnosticSession => '上次未完整退出';
+
+  @override
+  String get endedDiagnosticSession => '已结束的会话';
+
+  @override
+  String get incidentDumpTitle => '附加进程内存转储？';
+
+  @override
+  String get incidentDumpHint => '本次故障有可用的内存转储，可能包含提示词、图片或凭据。常规反馈可以只导出文本报告。';
+
+  @override
+  String get incidentWithDump => '附加内存转储';
+
+  @override
+  String get incidentTextOnly => '仅导出文本报告';
+
+  @override
+  String get incidentExported => '诊断报告已保存';
+
+  @override
+  String get incidentExportFailed => '诊断报告保存失败，请检查目标位置后重试。';
+
+  @override
   String get updateReleaseNotes => '更新内容';
 
   @override
@@ -172,6 +1451,29 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get planAccountLabel => '工作区显示名称';
+
+  @override
+  String get planEditWorkspace => '编辑工作区';
+
+  @override
+  String get planWorkspaceType => '工作区类型';
+
+  @override
+  String get planPersonalWorkspace => '个人工作区';
+
+  @override
+  String get planTeamWorkspace => '团队工作区';
+
+  @override
+  String get planNotesEmpty => '工作区类型和订阅等级待标注';
+
+  @override
+  String planLocalNotes(String notes) {
+    return '本机标注 · $notes';
+  }
+
+  @override
+  String get planLocalNotesHint => '请按 ChatGPT 中显示的工作区类型和订阅等级填写。标注仅保存在此设备。';
 
   @override
   String get catalogUnknown => '未分类 · 勾选以指定用途';
@@ -900,6 +2202,83 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get externalOcImages => '形态图片';
+
+  @override
+  String get inspirationLibraryBlocklist => '灵感库黑名单';
+
+  @override
+  String blocklistCount(int n) {
+    return '已屏蔽 $n 项';
+  }
+
+  @override
+  String get blocklistBlocked => '已屏蔽';
+
+  @override
+  String get ocBlocklistHint => '外部 OC 库 · 勾选要隐藏的角色';
+
+  @override
+  String get blocklistUnavailable => '已不在目录中';
+
+  @override
+  String get blocklistUncredited => '未署名';
+
+  @override
+  String get deletePublishedBody => '将删除公共库条目和本地副本，无法撤销。';
+
+  @override
+  String get deleteFavoriteCopyTitle => '移除收藏？';
+
+  @override
+  String deleteFavoriteCopyBody(String name) {
+    return '将移除「$name」的本地副本，公共库原作会保留。';
+  }
+
+  @override
+  String deletePublishedNLine(int n) {
+    return '已发布的 $n 项会同时从公共库和本地移除。';
+  }
+
+  @override
+  String deleteFavoritesNLine(int n) {
+    return '收藏的 $n 项将移除本地副本，公共库原作会保留。';
+  }
+
+  @override
+  String get inspirationLibraryBlocklistHint => '公共库可按作者或条目屏蔽，外部库可按来源屏蔽角色或作者。';
+
+  @override
+  String get blockOcCharacter => '屏蔽此角色';
+
+  @override
+  String driveCounts(int local, int cloud) {
+    return '本机 $local · 云端 $cloud';
+  }
+
+  @override
+  String get driveSmartBackup => '智能合并备份';
+
+  @override
+  String get driveMergeHint =>
+      '会合并电脑和云端各自新增的条目，并将云端新增或更新的内容带回电脑。两端都改了同一条时采用电脑版本。';
+
+  @override
+  String get driveReplaceTitle => '以本机覆盖所选云端内容';
+
+  @override
+  String get driveReplaceHint => '将用电脑当前内容替换所选分类的云端清单。仅在云端的条目会从新清单移除。';
+
+  @override
+  String get driveSyncChanged => '备份期间内容发生变化，请重试。';
+
+  @override
+  String get driveSyncInvalid => '备份缺少文件或内容校验失败，请检查后重试。';
+
+  @override
+  String get blockPublicStyle => '屏蔽此画风';
+
+  @override
+  String get blockOcAuthor => '屏蔽此作者';
 
   @override
   String get publicLibraryBlocklist => '公共库黑名单';
@@ -1872,12 +3251,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get enableTagPanelDesc => '光标停在词条上时显示权重与操作栏';
 
   @override
-  String get compactTagBar => '精简词条栏';
-
-  @override
-  String get compactTagBarDesc => '压成一行,只留权重与删除,正文多露两行';
-
-  @override
   String get weightStep => '权重步进';
 
   @override
@@ -2439,6 +3812,75 @@ class AppLocalizationsZh extends AppLocalizations {
   String get colorLightBlue => '浅蓝';
 
   @override
+  String get inspirationCategoryBar => '灵感分类栏';
+
+  @override
+  String get inspirationCategoryBarHint => '分类放不下时，可收入更多菜单，或用滚轮和箭头横向浏览。';
+
+  @override
+  String get categoryMoreMenu => '更多菜单';
+
+  @override
+  String get categoryHorizontalScroll => '横向滚动';
+
+  @override
+  String get categoryScrollBack => '向前浏览分类';
+
+  @override
+  String get categoryScrollForward => '向后浏览分类';
+
+  @override
+  String get floatingPalette => '浮卡主题';
+
+  @override
+  String get materialPalette => 'Material 种子色';
+
+  @override
+  String get colorSakura => '樱浅粉';
+
+  @override
+  String get colorBlush => '甜桃粉';
+
+  @override
+  String get colorPeachApricot => '蜜桃杏';
+
+  @override
+  String get colorPeachPink => '蜜桃粉';
+
+  @override
+  String get colorIceCyan => '冰晴青';
+
+  @override
+  String get colorIceBlue => '冰雾蓝';
+
+  @override
+  String get colorCreamGold => '奶霜金';
+
+  @override
+  String get colorLilac => '淡丁香';
+
+  @override
+  String get colorMint => '薄荷青';
+
+  @override
+  String get colorLatte => '奶茶杏';
+
+  @override
+  String get colorSeedRed => '红';
+
+  @override
+  String get colorSeedPlum => '梅';
+
+  @override
+  String get colorSeedIndigo => '靛';
+
+  @override
+  String get colorSeedBrown => '棕';
+
+  @override
+  String get colorSeedGrey => '灰';
+
+  @override
   String get colorTeal => '青';
 
   @override
@@ -2467,6 +3909,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountAccess => '账号与接入';
+
+  @override
+  String get extendedAccessTitle => '扩展接入';
+
+  @override
+  String get extendedAccessEnabled => '已显示扩展接入，可在「账号与接入」中授权。';
+
+  @override
+  String get hideExtendedAccess => '关闭扩展接入';
+
+  @override
+  String get hideExtendedAccessBody => '关闭后使用直连生成。已保存的授权可在重新开启后使用。';
+
+  @override
+  String get directAccountSummary => 'NovelAI 令牌与补全来源';
+
+  @override
+  String get chooseFreeOrCustomEndpoint => '可以选择可用的免费模型，或添加自己的模型接口。';
+
+  @override
+  String get modelUnavailableOnRoute => '这个模型无法用于当前生成方式。';
+
+  @override
+  String get noExternalLibrariesToManage => '暂无可管理的外部库';
 
   @override
   String get accountAccessSub => 'Token 与 Bot 授权';
@@ -2609,6 +4075,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appTagline => 'NovelAI 移动创作端';
+
+  @override
+  String get desktopAppTagline => 'NovelAI 桌面创作端';
+
+  @override
+  String get quickPickerHint => '单击或拖选卡片，右键查看提示词。按选择顺序加入。';
+
+  @override
+  String get quickPickerWheelHint => 'Shift + 滚轮横向浏览已选条目';
+
+  @override
+  String get quickPickerCodexHint => '从收藏的法典词条中选择';
 
   @override
   String legaleseBody(String app) {
@@ -2807,7 +4285,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get customMetadata => '自定义元数据';
 
   @override
-  String get toolboxMetadataSource => '使用「工具箱 → 图片元数据 → 单张处理」中填写的参数';
+  String get toolboxMetadataSource => '使用「工具箱 → 图片元数据 → 导出模板」中选中的模板';
 
   @override
   String get customPromptHint => '写入图片的提示词(其余参数清除)…';
@@ -3956,7 +5434,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String deleteNForeverQ(int n) {
-    return '彻底删除 $n 张作品?';
+    return '彻底删除 $n 张作品？';
   }
 
   @override
@@ -4426,7 +5904,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String localOnlyNLine(int n) {
-    return '· 本地的 $n 项:仅删除本地';
+    return '将从本地删除 $n 项。';
   }
 
   @override
@@ -4726,6 +6204,70 @@ class AppLocalizationsZh extends AppLocalizations {
   String get categoryName => '类别名称';
 
   @override
+  String get manageInspirationCategories => '管理灵感类别';
+
+  @override
+  String get categoryManageHint => '拖动或用上下箭头调整顶栏顺序，点击类别可编辑';
+
+  @override
+  String categoryManagerCount(int total, int removable) {
+    return '共 $total 个类别 · $removable 个可删除';
+  }
+
+  @override
+  String get categoryMoveUp => '上移';
+
+  @override
+  String get categoryMoveDown => '下移';
+
+  @override
+  String get categoryEditHint => '自定义灵感库分类名称、图标与卡片比例';
+
+  @override
+  String get categoryNameHint => '输入类别名称（例如服装、动作、光影）';
+
+  @override
+  String categoryIconCount(int count) {
+    return '$count 个内置图标';
+  }
+
+  @override
+  String get categoryCoverRatio => '卡片预览图比例';
+
+  @override
+  String get categoryRatioHint => '决定该类别下词条卡片的封面形状';
+
+  @override
+  String get categoryTextOnly => '纯文字';
+
+  @override
+  String get categoryBackToManager => '返回管理';
+
+  @override
+  String get categoryCreateAction => '创建类别';
+
+  @override
+  String temporaryBatchCanvas(int count) {
+    return '临时图库批量操作 · 当前画布 $count 张';
+  }
+
+  @override
+  String temporaryBatchMoveTo(String name) {
+    return '整批转入「$name」';
+  }
+
+  @override
+  String temporaryUnfiledCount(int count) {
+    return '$count 张未收录';
+  }
+
+  @override
+  String get temporaryBatchMoveHint => '存入标准图库，退出时也会保留';
+
+  @override
+  String get temporaryBatchPickHint => '可将所选图片转入相册或打包 ZIP';
+
+  @override
   String get icon => '图标';
 
   @override
@@ -4739,7 +6281,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String addLibN(int n) {
-    return '加入 ($n)';
+    return '加入创作 ($n)';
   }
 
   @override
@@ -5213,6 +6755,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quoteCreatePage => '引用创作页';
 
   @override
+  String get quoteCanvas => '引用画布';
+
+  @override
+  String get quoteCanvasPrompts => '引用当前画布的提示词';
+
+  @override
+  String get removeCanvasPrompts => '从这条消息中移除画布提示词';
+
+  @override
+  String thinkingLevelTooltip(String level) {
+    return '思考等级：$level';
+  }
+
+  @override
   String get createPageEmpty => '创作页还没写提示词,没东西可引用';
 
   @override
@@ -5664,6 +7220,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get added => '新增';
+
+  @override
+  String proposalAddedCount(int count) {
+    return '新增 $count';
+  }
+
+  @override
+  String proposalRemovedCount(int count) {
+    return '移除 $count';
+  }
+
+  @override
+  String get anlasEstimateRelayHint => '按钮显示预计 Anlas 点数。实际中转费用可在钱包账单中查看。';
 
   @override
   String get fullPrompt => '完整提示词';
@@ -6670,10 +8239,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopTemporarilyUnavailable => '暂不可用';
 
   @override
-  String get desktopTheRelayChargesPerImageCheckWalletTransactions =>
-      '中转按每张计费，实际扣款以钱包流水为准；可在顶部余额中设置。';
-
-  @override
   String get desktopCouldNotLoadCanvasHistoryTheOriginalHistory =>
       '无法读取画布历史，原记录已保留';
 
@@ -7472,7 +9037,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get desktopTheLocalProxyAppliesToPlanaNetworkRequests =>
-      '• 生效范围：本机代理对 Plana 全部联网请求生效（NovelAI、Bot 后端、AI 助手与资源下载）；云端转发仅影响 NovelAI 官方接口，不影响第三方接口与 Bot 后端。';
+      '本机代理适用于 Plana 的联网请求，包括 NovelAI、AI 助手与资源下载。云端转发仅作用于 NovelAI 官方接口。';
 
   @override
   String get desktopThePathAboveIsForOfficialNovelAIRequests =>
@@ -7946,9 +9511,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sidebarNextEntry => '下一项';
 
   @override
-  String get inspirationRowSnap => '灵感界面自动吸附';
-
-  @override
   String get temporaryInspirationBlocks => '临时灵感块';
 
   @override
@@ -7962,6 +9524,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get editInspirationBlock => '编辑灵感';
+
+  @override
+  String get blockEditorPlacement => '块编辑面板位置';
+
+  @override
+  String get blockEditorPlacementHint => '点击命名块时，在词块附近或提示词侧边栏旁打开编辑面板。';
 
   @override
   String get completionPlacement => '提示词补全位置';
@@ -8012,6 +9580,52 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pairedPromptBlock => '正负配对';
 
   @override
+  String get vibeOriginalPreview => '参考原图';
+
+  @override
+  String get vibePreviewFull => '查看完整比例';
+
+  @override
+  String get vibePreviewFill => '铺满预览';
+
+  @override
+  String get vibeDetailStrength => '默认强度';
+
+  @override
+  String get vibeDetailExtracted => '默认信息提取';
+
+  @override
+  String get vibeEncodeOnGenerate => '未编码（生成时自动编码）';
+
+  @override
+  String get vibeRemoveFromPanel => '从生成面板移除';
+
+  @override
+  String get materialLibrarySamples => '示例预览';
+
+  @override
+  String get materialLibraryMyAssets => '我的素材';
+
+  @override
+  String get materialLibraryLocalFolder => '本地文件夹';
+
+  @override
+  String get publicVibeSearchHint => '搜索公共库名称…';
+
+  @override
+  String get publicVibeSelectHint => '点选公共 Vibe，确认后下载并加入创作';
+
+  @override
+  String get libraryCollectLocally => '收藏到本地';
+
+  @override
+  String get foldLibraryImports => '导入时自动成块';
+
+  @override
+  String get foldLibraryImportsHint =>
+      '控制灵感库、外部库、法典和 AI 助手基础预设导入的库词。关闭后可逐词编辑，语义分块预设仍会生成命名块。';
+
+  @override
   String get foldAfterInspirationSave => '保存后自动合并成块';
 
   @override
@@ -8019,9 +9633,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get savedWithoutFolding => '已存入灵感库。当前选区已变化或与其他块共用权重，保留原文。';
-
-  @override
-  String get inspirationRowSnapHint => '在灵感主界面的分类栏滚动鼠标滚轮时，每次切换一排并自动对齐。';
 
   @override
   String sidebarLocalEntries(int n) {
@@ -8194,6 +9805,80 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get proxyCollapseDetails => '收起详细设置';
+
+  @override
+  String get modelPresetMemory => '按模型独立记住启用状态';
+
+  @override
+  String get modelPresetOfficial => '官方预设';
+
+  @override
+  String get modelPresetCustom => '自定义';
+
+  @override
+  String get modelPresetNew => '新建自定义';
+
+  @override
+  String get modelPresetNone => '无预设';
+
+  @override
+  String get modelPresetOff => '无';
+
+  @override
+  String get modelPresetEnabled => '已启用';
+
+  @override
+  String get modelPresetUsingCustom => '正在使用自定义';
+
+  @override
+  String get modelPresetIdle => '已关闭（无拼接）';
+
+  @override
+  String get modelPresetOriginal => '直接使用画布中的原始提示词。';
+
+  @override
+  String get modelPresetQuality => '正面质量词';
+
+  @override
+  String get modelPresetNegative => '负面预设';
+
+  @override
+  String get modelPresetView => '查看全文';
+
+  @override
+  String get modelPresetCopy => '存为自定义';
+
+  @override
+  String get modelPresetShared => '我的自定义预设（全模型共用）';
+
+  @override
+  String get modelPresetImportSort => '拖入 JSON 导入，拖动卡片排序';
+
+  @override
+  String get modelPresetEmpty => '暂无自定义预设';
+
+  @override
+  String get modelPresetBound => '已绑定';
+
+  @override
+  String get modelPresetTemporary => '画布临时使用';
+
+  @override
+  String modelPresetReset(String model) {
+    return '$model 设为无';
+  }
+
+  @override
+  String get modelPresetMedium => 'Medium 档生成时使用固定的 Heavy 负面预设。';
+
+  @override
+  String get modelPresetHuman => 'Human Focus 人物';
+
+  @override
+  String get modelPresetFurry => 'Furry Focus 兽人';
+
+  @override
+  String get modelPresetQualityTier => 'Quality 质量词';
 
   @override
   String get promptPresetDesktopImportHint => '可拖入或多选 JSON 文件导入，拖动预设可调整顺序。';
@@ -9040,7 +10725,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get guideTempTip => '多选收录或打包临时图';
 
   @override
-  String get guideTempTipBody => '在临时图库打开「打包 ZIP」旁的箭头，可挑图转入标准图库，或只打包所选。';
+  String get guideTempTipBody => '在临时图库打开「批量处理」，可挑图转入标准图库，或只打包所选。';
 
   @override
   String get guideToolsTip => '去工具箱比图、查参数';
@@ -9060,4 +10745,1210 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get guideNewTempShort => '新画布默认临时图库';
+
+  @override
+  String get captureCrashDumps => '保留原生崩溃转储';
+
+  @override
+  String get captureCrashDumpsHint => 'Windows 闪退时在本机保留小型内存转储。导出报告时可单独选择是否附带。';
+
+  @override
+  String get interruptedSessionNotice => '上次运行未完整退出。要导出那次的诊断报告吗？';
+
+  @override
+  String get cleanDiagnosticLogs => '清理历史诊断日志';
+
+  @override
+  String get cleanDiagnosticLogsBody =>
+      '将删除已结束会话的诊断记录、详细文本日志和本机崩溃转储。如需反馈，请先导出。正在运行的窗口会继续记录。';
+
+  @override
+  String diagnosticStorageHint(String size) {
+    return '共 $size，右侧为已结束会话可释放的空间。';
+  }
+
+  @override
+  String get diagnosticCleanupPartial => '部分诊断文件正被占用或无法删除，可稍后重试。';
+
+  @override
+  String get rulesSettingsTabHint => '资料、规则与预设';
+
+  @override
+  String get imageImportExtractWithAi => 'AI 反推提示词';
+
+  @override
+  String get galleryExportNoFilename => '无法分配新的图片文件名';
+
+  @override
+  String get galleryExportOutsideTemporary => '请选择临时图库以外的保存位置';
+
+  @override
+  String get imageImportPromptsOnly => '仅提示词';
+
+  @override
+  String get imageImportWithCharacters => '词 + 角色';
+
+  @override
+  String get imageImportFullSetup => '完整复现';
+
+  @override
+  String get imageImportReplaceAll => '完全覆盖';
+
+  @override
+  String get imageImportReplaceAllHint => '清空全部分区，将勾选的提示词写入主体。';
+
+  @override
+  String get imageImportAddSectionHint => '保留主体和已有分区，新建「图片导入1、2……」分区。';
+
+  @override
+  String get imageImportReplaceMainHint => '只替换主体中勾选的提示词，保留全部分区。';
+
+  @override
+  String imageImportSectionName(int n) {
+    return '图片导入$n';
+  }
+
+  @override
+  String get imageImportAlbumUnavailable => '来源图库已变化，沿用当前图库';
+
+  @override
+  String get imageImportAlbumAfter => '完成导入后生效';
+
+  @override
+  String get imageImportAlbumKeep => '未勾选，沿用当前图库';
+
+  @override
+  String get imageImportAlbumEditing => '结束编辑后可切换图库，已沿用当前图库';
+
+  @override
+  String imageImportBrowseGallery(String name) {
+    return '浏览图库：$name';
+  }
+
+  @override
+  String get imageImportSaveHere => '新图也保存到这里';
+
+  @override
+  String get imageImportSummary => '将导入';
+
+  @override
+  String get imageImportUseAsReference => '直接用作图像参考';
+
+  @override
+  String get imageImportCopyMetadata => '复制完整元数据';
+
+  @override
+  String imageImportPositiveSections(int n) {
+    return '正向 $n 分区';
+  }
+
+  @override
+  String imageImportParameterCount(int n) {
+    return '$n 项参数';
+  }
+
+  @override
+  String imageImportLoraCount(int n) {
+    return '$n 个 LoRA';
+  }
+
+  @override
+  String get imageImportApplyPreset => '导入预设';
+
+  @override
+  String get imageImportStripPreset => '剥离预设';
+
+  @override
+  String get imageImportStrip => '剥离';
+
+  @override
+  String imageImportPresetRemoved(String name) {
+    return '剥掉 $name';
+  }
+
+  @override
+  String get imageImportStripAndSwitch => '剥离并切换到所选预设';
+
+  @override
+  String get imageImportStripAndKeep => '剥离内嵌预设，保留当前档位';
+
+  @override
+  String imageImportSwitchAlbum(String name) {
+    return '切换到$name';
+  }
+
+  @override
+  String get imageImportReading => '正在读取图片…';
+
+  @override
+  String get imageImportReferenceImage => '参考图片';
+
+  @override
+  String get imageImportNoSettings => '这张图片没有生成参数。可以直接用作参考图，也可以用 AI 反推提示词。';
+
+  @override
+  String imageImportSelectedCount(int n) {
+    return '导入所选（$n 项）';
+  }
+
+  @override
+  String get imageImportExtracted => '已导入反推结果到正向提示词';
+
+  @override
+  String get imageImportExtractTitle => 'AI 反推结果';
+
+  @override
+  String get imageImportExtractAction => '导入反推提示词';
+
+  @override
+  String get imageImportNegativeIncluded => '含负面词';
+
+  @override
+  String get imageImportSelectCharacters => '全选角色';
+
+  @override
+  String get imageImportUpscaling => '正在超分辨率…';
+
+  @override
+  String get imageImportUpscaleHint => 'NAI 固定 2× · 1–4 点 · 保存到当前选定图库';
+
+  @override
+  String imageImportSwitchModel(String model) {
+    return '切换到 $model 模型';
+  }
+
+  @override
+  String imageImportModelNeedsBot(String model) {
+    return '$model 需要 Bot 授权登录后可用,无法切换';
+  }
+
+  @override
+  String imageImportSupportedRange(String min, String max) {
+    return '支持 $min–$max';
+  }
+
+  @override
+  String get imageImportUnsupportedSampler => '不支持的采样器';
+
+  @override
+  String get imageImportUnsupportedScheduler => '不支持的调度器';
+
+  @override
+  String imageImportVibeName(int n) {
+    return '导入的 Vibe $n';
+  }
+
+  @override
+  String get imageImportLoraMatching => '认领中';
+
+  @override
+  String get imageImportLoraUnmatched => '未认领';
+
+  @override
+  String get imageImportLoraNameMatch => '名称匹配·版本可能不同';
+
+  @override
+  String get imageImportLoraInLibrary => '库中已有';
+
+  @override
+  String imageImportCivitaiBase(String model) {
+    return 'Civitai · 底模 $model';
+  }
+
+  @override
+  String get imageImportCivitaiDownload => 'Civitai · 导入后自动下载';
+
+  @override
+  String get imageImportLoraNotFound => '库中与 Civitai 都没有';
+
+  @override
+  String get imageImportLoraNoHash => '无哈希,只能靠名字找';
+
+  @override
+  String get imageImportExtractNeedsBot => 'AI 反推需 Bot 后端会话,请先在「我的」里登录 Bot';
+
+  @override
+  String get imageImportExtractFailed => '反推失败,请稍后重试';
+
+  @override
+  String get imageImportTaggerHint => 'Danbooru 标签体系 · 识别角色 / 画风 / 通用标签';
+
+  @override
+  String get galleryExportSampleRule =>
+      '每组优先保留本次选中的图，其次是收藏，其余按最新保留。同一优先级取最新一张，忽略种子。';
+
+  @override
+  String get galleryExportKeep => '保留图库图片';
+
+  @override
+  String get galleryExportDeleteSelected => '删除所选图片';
+
+  @override
+  String get galleryExportKeepSamples => '每组保留一张样图';
+
+  @override
+  String get galleryExportRemoveOthers => '删除图库其余图片，每组保留一张样图';
+
+  @override
+  String get galleryExportClearAll => '清空全部作品';
+
+  @override
+  String get galleryExportClearDefault => '清空全部作品，保留基础图库';
+
+  @override
+  String get galleryExportDeleteAlbum => '清空并删除图库';
+
+  @override
+  String get galleryExportDirectoryPicker => '选择图片导出文件夹';
+
+  @override
+  String galleryExportConfirmQuestion(String operation) {
+    return '你确认导出图片并执行“$operation”操作？';
+  }
+
+  @override
+  String galleryExportCounts(int exported, String name, int deleted) {
+    return '导出所选 $exported 张；从「$name」删除 $deleted 张。';
+  }
+
+  @override
+  String galleryExportUnselected(int n) {
+    return '其中 $n 张未选择导出，也会被删除。';
+  }
+
+  @override
+  String galleryExportShared(int n) {
+    return '其中 $n 张也属于其他图库，删除时会同步移除。';
+  }
+
+  @override
+  String galleryExportSamplesRetained(int n) {
+    return '保留 $n 张样图。';
+  }
+
+  @override
+  String galleryExportMissingMetadata(int n) {
+    return '$n 张缺少完整生成信息，会分别保留。';
+  }
+
+  @override
+  String get galleryExportDeleteSuccessful => '只有成功导出的所选图片会被删除。';
+
+  @override
+  String get galleryExportWaitForSuccess => '所选图片全部导出成功后执行；导出失败或停止时保留图库。';
+
+  @override
+  String get galleryExportFixedScope => '固定入口仅支持清理所选图片';
+
+  @override
+  String get galleryExportStoppedClean => '已停止，未清理图库';
+
+  @override
+  String get galleryExportIncomplete => '导出未全部成功，未执行图库清理';
+
+  @override
+  String get galleryExportGalleryChanged => '图库内容已变化，未执行清理，请重新操作';
+
+  @override
+  String get galleryExportGenerationActive => '该图库仍有生成任务，已保留图库';
+
+  @override
+  String galleryExportPartialDelete(int deleted, int remaining) {
+    return '已删除 $deleted 张；$remaining 张未能删除，已保留图片和图库，请稍后重试';
+  }
+
+  @override
+  String galleryExportKeptChanged(int n) {
+    return '已删除 $n 张；图库有新内容或任务，已保留图库';
+  }
+
+  @override
+  String get galleryExportClearedDefault => '已清空全部作品，基础图库已保留';
+
+  @override
+  String galleryExportDeletedNamed(String name) {
+    return '已清空并删除「$name」';
+  }
+
+  @override
+  String galleryExportDeletedKept(int deleted, int kept) {
+    return '已删除 $deleted 张，保留 $kept 张样图';
+  }
+
+  @override
+  String galleryExportDeletedExported(int n) {
+    return '已删除 $n 张已导出图片';
+  }
+
+  @override
+  String get galleryExportChooseDirectory => '请先选择导出文件夹';
+
+  @override
+  String get galleryExportPreparing => '正在准备导出';
+
+  @override
+  String get galleryExportMissingDirectory => '导出文件夹不存在，请重新选择';
+
+  @override
+  String get galleryExportChangedSelection => '所选图片已变化，请关闭后重新选择';
+
+  @override
+  String get galleryExportWaitBeforeClear => '仍有生成任务，请任务结束后再清空全部作品';
+
+  @override
+  String get galleryExportWaitBeforeDelete => '该图库仍有生成任务，请任务结束后再执行删除图库';
+
+  @override
+  String get galleryExportRunning => '正在导出';
+
+  @override
+  String get galleryExportFinishing => '正在完成导出';
+
+  @override
+  String get galleryExportStopped => '已停止';
+
+  @override
+  String galleryExportCleanupError(int n, String error) {
+    return '已导出 $n 张，图库清理未完成：$error';
+  }
+
+  @override
+  String galleryExportSelection(String name, int n) {
+    return '「$name」· 已选 $n 张';
+  }
+
+  @override
+  String get galleryExportFolderDate => '以导出日期命名';
+
+  @override
+  String get galleryExportFolderGallery => '以图库名称命名';
+
+  @override
+  String get galleryExportOnlyHint => '不选以上选项时，只导出图片。';
+
+  @override
+  String get galleryExportSelectedHint => '导出成功后删除所选图片。';
+
+  @override
+  String get galleryExportGroupHint => '清理范围包括当前图库中未选导出的图片。';
+
+  @override
+  String get galleryExportClearDefaultHint => '清空全部作品（包含未选导出的图片），保留基础图库。';
+
+  @override
+  String get galleryExportClearGalleryHint => '清空当前图库全部图片（包含未选导出的图片），并删除图库。';
+
+  @override
+  String get galleryExportStopping => '正在停止…';
+
+  @override
+  String get galleryExportStop => '停止导出';
+
+  @override
+  String galleryExportSubmit(int n) {
+    return '导出 $n 张';
+  }
+
+  @override
+  String get galleryExportMissingImage => '图片原文件缺失或为空';
+
+  @override
+  String get galleryExportWriteFailed => '导出文件未通过写入验证';
+
+  @override
+  String get galleryExportOutsideDirectory => '导出子文件夹必须位于所选文件夹内';
+
+  @override
+  String get gallerySaveNewTo => '新图保存到';
+
+  @override
+  String galleryBrowseNamed(String name) {
+    return '浏览图库：$name';
+  }
+
+  @override
+  String get galleryEmptyPhotos => '这个图库还没有照片';
+
+  @override
+  String get galleryDeleted => '图库已被删除';
+
+  @override
+  String get galleryBrowsing => '正在浏览';
+
+  @override
+  String get galleryLoad => '加载图库';
+
+  @override
+  String galleryChooseFrom(String name) {
+    return '从$name选择';
+  }
+
+  @override
+  String get galleryUseCover => '使用此封面';
+
+  @override
+  String get galleryCoverError => '无法制作封面，请换一张图片重试';
+
+  @override
+  String get galleryRemoveHere => '从本图库移除';
+
+  @override
+  String gallerySourceName(String name) {
+    return '来源：$name';
+  }
+
+  @override
+  String get galleryAddToMany => '添加到（可多选）';
+
+  @override
+  String galleryAffected(int n) {
+    return '涉及 $n 张';
+  }
+
+  @override
+  String galleryOutsideSource(int n) {
+    return '$n 张不属于所选来源';
+  }
+
+  @override
+  String get galleryAlreadyAtTarget => '所选图片已在目标图库中';
+
+  @override
+  String galleryCopiedCount(int n) {
+    return '已复制 $n 张';
+  }
+
+  @override
+  String galleryMovedCount(int n) {
+    return '已移动 $n 张';
+  }
+
+  @override
+  String get galleryCopyTo => '复制到图库';
+
+  @override
+  String get galleryMoveTo => '移动到图库';
+
+  @override
+  String get galleryCopyHint => '可选择多个图库。每个目标各保存一份独立副本，全部作品也会显示新增图片。';
+
+  @override
+  String get galleryMoveAllHint => '图片将从原有图库移至目标图库，全部作品仍会显示。';
+
+  @override
+  String get galleryMoveHereHint => '图片将从本图库移至目标图库，其他图库中的副本保留。';
+
+  @override
+  String galleryCopySelection(int n, int total) {
+    return '复制 ($n × $total 个图库)';
+  }
+
+  @override
+  String galleryHistoryPick(int total) {
+    return '共 $total 张 · 点击选择图片';
+  }
+
+  @override
+  String galleryHistoryMulti(int total, int n) {
+    return '共 $total 张 · 已选 $n 张 · 点击或拖动勾选';
+  }
+
+  @override
+  String get galleryHistoryEmpty => '暂无历史图片，生成的作品会显示在这里';
+
+  @override
+  String galleryAddImages(int n) {
+    return '添加（$n 张）';
+  }
+
+  @override
+  String galleryTrashRetention(int days) {
+    return '保留 $days 天，到期自动彻底删除。恢复后回到原位置和仍存在的图库。';
+  }
+
+  @override
+  String galleryTrashDay(String day, int days) {
+    return '$day删除 · 剩余 $days 天';
+  }
+
+  @override
+  String get galleryDeleteFailedKept => '未能完成删除，图片仍保留';
+
+  @override
+  String galleryPurged(int n) {
+    return '已彻底删除 $n 张';
+  }
+
+  @override
+  String get galleryRestInTrash => '其余图片仍在回收站';
+
+  @override
+  String get galleryTrashRestoreFailed => '恢复更改尚未保存，请检查磁盘后重试';
+
+  @override
+  String galleryFavoriteRestoreFailed(String error) {
+    return '恢复收藏失败：$error';
+  }
+
+  @override
+  String galleryClearedCount(int n) {
+    return '已删除 $n 张作品，图库已保留';
+  }
+
+  @override
+  String galleryClearFailed(int n, int remaining) {
+    return '已删除 $n 张作品；$remaining 张未能删除，仍保留在图库中';
+  }
+
+  @override
+  String galleryDeleteContents(int n) {
+    return '是否删除这个图库（包含 $n 张图片）？';
+  }
+
+  @override
+  String galleryDeleteExclusive(int n) {
+    return '将一并删除仅在此图库中的 $n 张图片，并从全部作品中移除。';
+  }
+
+  @override
+  String galleryKeepShared(int n) {
+    return '$n 张图片也属于其他图库，将保留这些图片。';
+  }
+
+  @override
+  String get galleryDeleteEmpty => '图库里没有图片，将只删除这个空图库。';
+
+  @override
+  String get galleryDeleteBusy => '图库有生成任务，已保留图库';
+
+  @override
+  String get galleryDeleteChanged => '图库内容或归属已变化，已保留图库，请重新操作';
+
+  @override
+  String get galleryDeleteFilesRemain => '部分图片未能删除，已保留图片和图库，请稍后重试';
+
+  @override
+  String galleryDeletedReason(int n, String reason) {
+    return '已删除 $n 张图片；$reason';
+  }
+
+  @override
+  String get galleryReadingParams => '正在读取作品参数…';
+
+  @override
+  String get galleryMissingSettings => '这张作品没有保存参数快照，可通过导入读取图片元数据。';
+
+  @override
+  String get galleryNoPositive => '未填写正面提示词';
+
+  @override
+  String get galleryNoSettings => '未保存生成参数';
+
+  @override
+  String galleryModelSteps(int steps, String model) {
+    return '$steps 步 · $model';
+  }
+
+  @override
+  String get galleryTimeUnknown => '生成时间未知';
+
+  @override
+  String galleryImageInLibrary(String name, String id) {
+    return '$name · 作品 $id';
+  }
+
+  @override
+  String get galleryClickAgain => '再次点击删除';
+
+  @override
+  String get galleryDoubleDelete => '删除（点击两次）';
+
+  @override
+  String galleryJobIn(String name) {
+    return '任务 · $name';
+  }
+
+  @override
+  String galleryDeleteError(String error) {
+    return '删除失败：$error';
+  }
+
+  @override
+  String get galleryCopiedImage => '图片已按图库默认保存设置复制';
+
+  @override
+  String get galleryClipboardBusy => '复制失败：剪贴板暂时不可用，请重试';
+
+  @override
+  String galleryBaseLoadFailed(String error) {
+    return '基础图像载入失败：$error';
+  }
+
+  @override
+  String galleryFolderFailed(String error) {
+    return '文件夹选择失败：$error';
+  }
+
+  @override
+  String get galleryJpgDate => 'JPG 不保留生成参数；保存时保留生成日期';
+
+  @override
+  String get galleryStripKeepDate => '清除生成信息（保留生成日期）';
+
+  @override
+  String galleryClearAllBody(int n) {
+    return '将删除全部 $n 张作品及其历史参数，移除它们在各图库中的归属。“全部作品”和其他图库容器会保留，已导出的文件不受影响。此操作不可恢复。';
+  }
+
+  @override
+  String galleryDeletedWithImages(int n) {
+    return '已删除图库及 $n 张图片';
+  }
+
+  @override
+  String galleryInputTooLarge(int w, int h) {
+    return '源图 $w×$h 已超过图生图的 3,145,728 像素上限。请使用超分前的原图或较小图片；下方设置仍可调整。';
+  }
+
+  @override
+  String get createKreaSchedule => 'Karras 在 Krea 2 上实测效果不好,建议换回 Simple。';
+
+  @override
+  String get createRandomSeedHint => '清空种子，改为每次随机';
+
+  @override
+  String createTapToSet(String label, String value) {
+    return '$label：$value · 点击设置';
+  }
+
+  @override
+  String createLoopRange(int limit) {
+    return '输入 1–$limit 的整数';
+  }
+
+  @override
+  String get createLoopEstimate => '填写有效张数后计算';
+
+  @override
+  String get createLoopNeedCount => '请填写生成张数';
+
+  @override
+  String get createSizePaid => '付费';
+
+  @override
+  String get createSizeOverLimit => '超限';
+
+  @override
+  String get createBotAccount => 'Bot 账户';
+
+  @override
+  String createRestoredVersion(String time) {
+    return '已恢复到 $time 的版本';
+  }
+
+  @override
+  String createCloseCanvas(String name) {
+    return '关闭画布「$name」';
+  }
+
+  @override
+  String get createDisableHires => '停用重绘放大';
+
+  @override
+  String get createEnableHires => '启用重绘放大';
+
+  @override
+  String get createFollowSteps => '跟随主步数';
+
+  @override
+  String createImageSizeAdjusted(int w, int h) {
+    return '分辨率已按底图调整为 $w×$h';
+  }
+
+  @override
+  String get createPositiveReplaced => '已替换正向提示词';
+
+  @override
+  String get createOrganizedPrompt => '整理结果';
+
+  @override
+  String createRefLimitDropped(int limit, int n) {
+    return '最多 $limit 张参考图,已忽略 $n 张';
+  }
+
+  @override
+  String createRefLimit(int limit) {
+    return '已达上限 $limit 张,请先移除一张';
+  }
+
+  @override
+  String get createImportStyleRef => '导入风格参考图';
+
+  @override
+  String get createStyleRefTurbo =>
+      '官方风格参考 LoRA 基于 Turbo 档训练,Raw 档下画面易涂抹、透视塌陷。';
+
+  @override
+  String createDragLabel(String label) {
+    return '$label · 按住拖动排序';
+  }
+
+  @override
+  String get createVibePreview => 'Vibe 参考图';
+
+  @override
+  String get createSavedInpaint => '已存入重绘';
+
+  @override
+  String createInpaintSaveError(String error) {
+    return '无法保存框选: $error';
+  }
+
+  @override
+  String get createCfgNegativeHint =>
+      'CFG=1,负面提示词不参与引导(没有无条件分支可对比)。想让它生效,把 CFG 调过 1。';
+
+  @override
+  String get createOneStyleHint =>
+      '同时启用多张时,参考图中的物体可能被一并带入画面。想要纯粹的画风迁移,建议只启用 1 张。';
+
+  @override
+  String createTokensMedium(int pos) {
+    return '正向 $pos · Medium 使用固定负面';
+  }
+
+  @override
+  String createTokens(int pos, int neg) {
+    return '正向 $pos · 负面 $neg';
+  }
+
+  @override
+  String get createClickRename => '单击重命名';
+
+  @override
+  String get createDragOrder => '按住拖动排序';
+
+  @override
+  String get createReferencePreview => '参考图预览';
+
+  @override
+  String get createWalletBalance => '钱包余额';
+
+  @override
+  String get createWalletRelay => '钱包与中转';
+
+  @override
+  String get createWalletQuota => '钱包与额度';
+
+  @override
+  String get createLegacyBilling => '原账单';
+
+  @override
+  String get createViewBill => '查看账单';
+
+  @override
+  String get createUnavailable => '暂未取得';
+
+  @override
+  String get createPointBalance => '点数余额';
+
+  @override
+  String createImagesPerDay(String value) {
+    return '$value 张 / 天';
+  }
+
+  @override
+  String get createPlatformQuota => '全平台额度';
+
+  @override
+  String createQuotaBonus(String value) {
+    return '+$value 赠';
+  }
+
+  @override
+  String get createQuotaUnlimited => '当前无限制额度,暂不扣减';
+
+  @override
+  String get createQuotaAdmin => '管理员不受额度限制';
+
+  @override
+  String createDurationMinutes(int minutes) {
+    return '$minutes 分钟';
+  }
+
+  @override
+  String createDurationHours(String value) {
+    return '$value 小时';
+  }
+
+  @override
+  String createDurationDays(String value) {
+    return '$value 天';
+  }
+
+  @override
+  String createLoraFavorited(String name) {
+    return 'LoRA「$name」库里已有,已为你收藏';
+  }
+
+  @override
+  String createLoraUploaded(String name) {
+    return 'LoRA「$name」已上传好,可在管理器里挂载';
+  }
+
+  @override
+  String get createDownloadFailed => '下载失败';
+
+  @override
+  String createLoraDownloadError(String name, String error) {
+    return 'LoRA「$name」下载失败：$error';
+  }
+
+  @override
+  String createLoraReady(String name) {
+    return 'LoRA「$name」已下载,现在可以用了';
+  }
+
+  @override
+  String createLoraAdd(String name) {
+    return 'LoRA「$name」已下载,可在管理器里挂载';
+  }
+
+  @override
+  String createLoraUploading(String name, String progress) {
+    return 'LoRA · 上传 $name $progress';
+  }
+
+  @override
+  String createLoraQueued(int n) {
+    return 'LoRA · 下载排队 $n';
+  }
+
+  @override
+  String createDownloading(String progress) {
+    return '下载中 $progress';
+  }
+
+  @override
+  String get createLoraWaitHint => '下载完成后可调(元数据里的值已记下)';
+
+  @override
+  String createInspirationExists(String name) {
+    return '灵感库里已有「$name」';
+  }
+
+  @override
+  String createPixelCount(int n) {
+    return '$n 像素';
+  }
+
+  @override
+  String createResizePane(String name, String dimension) {
+    return '拖动调整$name$dimension，双击恢复默认';
+  }
+
+  @override
+  String get createV5QuotaHelp => 'V5 额度只发给上线前用过 bot 出图的老用户,可找管理员开通;其它模型不受影响';
+
+  @override
+  String createRefillTime(String value, String duration) {
+    return '每天回 $value 张 · 约 $duration回满';
+  }
+
+  @override
+  String createLoraPending(int n) {
+    return '$n 个 LoRA 正在下载,暂时不参与生成,装好会自动接上';
+  }
+
+  @override
+  String get unknownErrorLabel => '未知原因';
+
+  @override
+  String get createInstanceStarting => '启动中';
+
+  @override
+  String get createInstanceStopping => '关机中';
+
+  @override
+  String get createInstanceStartFailed => '开机失败';
+
+  @override
+  String get createDedicatedStopped => '独享 · 未启动';
+
+  @override
+  String get createFreeShared => '免费共享';
+
+  @override
+  String get createInstanceOffline => '未启动';
+
+  @override
+  String get createDedicatedCompute => '独享算力';
+
+  @override
+  String get createDedicatedInstance => '独享实例';
+
+  @override
+  String createHourlyRate(String price) {
+    return '$price 元/时';
+  }
+
+  @override
+  String createStartInstances(int n, String price) {
+    return '启动 $n 台 · $price 元/时';
+  }
+
+  @override
+  String get createStartInstance => '启动实例';
+
+  @override
+  String createUptimeLimit(int hours) {
+    return '仍受 $hours 小时硬上限约束';
+  }
+
+  @override
+  String get createInstanceRunning => '运行中';
+
+  @override
+  String createInstanceCount(int n) {
+    return '$n 台';
+  }
+
+  @override
+  String get createBilledTime => '已计费';
+
+  @override
+  String get createInstanceCost => '费用';
+
+  @override
+  String createStatusError(String error) {
+    return '状态同步失败：$error';
+  }
+
+  @override
+  String get createStopFailed => '关机失败,稍后再试';
+
+  @override
+  String createStoppedCharge(String duration, String price) {
+    return '已关机 · $duration 分钟 · $price';
+  }
+
+  @override
+  String createStopAllCount(int n) {
+    return '全部关机并结账($n 台)';
+  }
+
+  @override
+  String get createStopPay => '关机并结账';
+
+  @override
+  String createStopNamed(String name) {
+    return '关掉「$name」';
+  }
+
+  @override
+  String createStoppedName(String name, String price) {
+    return '已关掉 $name · $price';
+  }
+
+  @override
+  String get createStopAllPay => '全部关机并结账';
+
+  @override
+  String createStartAnother(String name) {
+    return '再开一台 · $name';
+  }
+
+  @override
+  String get createComputeSource => '算力来源';
+
+  @override
+  String createVram(int n) {
+    return '$n GB 显存';
+  }
+
+  @override
+  String createCpuCores(int n) {
+    return '$n 核';
+  }
+
+  @override
+  String get createNoAutoStop => '不自动关';
+
+  @override
+  String get createFailedDestroyed => '开机失败,实例已自动销毁';
+
+  @override
+  String get createRouteDisconnected => '生成路由尚未接通。出图仍走免费共享队列，启动此实例会产生租金。';
+
+  @override
+  String createBootTime(int a, int b) {
+    return '正在建实例，通常约 $a 秒。就绪后首张图还需约 $b 秒加载权重。';
+  }
+
+  @override
+  String get createBootBilling => '这段时长计入租用，且就绪之前出图仍走免费队列。';
+
+  @override
+  String createStopOneBody(String duration, String price, int n) {
+    return '这一台结算 $duration（$price）。其余 $n 台继续运行。实例及其数据将被删除。';
+  }
+
+  @override
+  String createStopBody(String duration, String price, int n) {
+    return '本次将结算 $duration（$price）。实例及其数据将被删除。下次启动约需 $n 秒。';
+  }
+
+  @override
+  String createStopAllNotice(int n) {
+    return '这会关掉你名下全部 $n 台。';
+  }
+
+  @override
+  String get createAnimaTurbo => '蒸馏版 · 12 步 · 快，适合初稿';
+
+  @override
+  String get createAnimaAesthetic => '画风美学微调 · 36 步 · 适合试风格';
+
+  @override
+  String get createAnimaBase => '标准基础模型 · 36 步';
+
+  @override
+  String get createAnimaBeta => '社区层扩展版 · 数据截至 7 月 · LoRA 效果打折';
+
+  @override
+  String get createKreaTurbo => '蒸馏版 · 8 步 · 最快，负向词不生效';
+
+  @override
+  String get createKreaRaw => '标准基础模型 · 36 步 · 负向词生效';
+
+  @override
+  String get galleryNameLength => '请输入 1–40 个字符的图库名称';
+
+  @override
+  String get galleryNameExists => '这个图库名称已存在';
+
+  @override
+  String get galleryFixedRename => '固定入口不能改名';
+
+  @override
+  String get galleryFixedDelete => '固定入口不能删除';
+
+  @override
+  String get gallerySelectTarget => '请选择目标图库';
+
+  @override
+  String get galleryCopyChanged => '来源图片或目标图库已变化，请重新复制';
+
+  @override
+  String get galleryCopiesRemain => '部分副本未能删除，请稍后重试';
+
+  @override
+  String get galleryFixedCover => '固定入口使用图标封面';
+
+  @override
+  String get galleryReadOnly => '图库数据需要恢复，暂时不能修改';
+
+  @override
+  String get galleryMarkDisk => '作品文件已保存，图库标记暂未写入磁盘，请检查可用空间。';
+
+  @override
+  String get galleryUnfavoriteError => '暂时无法取消收藏，请重试';
+
+  @override
+  String get galleryTempSourceMissing => '无法读取临时原图或生成参数';
+
+  @override
+  String get galleryAutoExportFailed => '图片已保存在应用内，但导出到作品文件夹失败；可从图库重新导出。';
+
+  @override
+  String get gallerySelectionMissing => '所选图片已不存在，请重新选择';
+
+  @override
+  String get galleryCopyReadFailed => '无法读取图片或生成参数，已停止复制';
+
+  @override
+  String get galleryTrashSaveFailed => '回收站更改尚未保存，图片仍保留，请检查磁盘后重试';
+
+  @override
+  String get galleryRestoreMissing => '原图不存在，无法恢复；可以重试彻底删除以完成清理';
+
+  @override
+  String get galleryExpiredPending => '过期图片清理尚未完成，请稍后重试';
+
+  @override
+  String get galleryCleanupBusy => '正在生成或保存图片，请完成后再清理';
+
+  @override
+  String get createRandomCharacter => '从作品随机抽取角色';
+
+  @override
+  String get createKeepInserting => '连续插入';
+
+  @override
+  String gallerySaveNamed(String name) {
+    return '新图保存到：$name';
+  }
+
+  @override
+  String get galleryEmptyScope => '这个图库暂无图片';
+
+  @override
+  String galleryDeletedWithShared(int n, int remaining) {
+    return '已删除图库及 $n 张图片；$remaining 张其他图库共用的图片已保留';
+  }
+
+  @override
+  String get createRefReadError => '这张参考图暂时无法读取';
+
+  @override
+  String get createNoCharacterToPick => '暂时没有可抽取的角色';
+
+  @override
+  String createTranslateSuggestion(String q) {
+    return 'AI 翻译「$q」为英文提示词标签并插入';
+  }
+
+  @override
+  String createInsertSuggestion(String q) {
+    return '直接将「$q」作为原文词条插入';
+  }
+
+  @override
+  String get createSuggestKeysEmpty => '↑↓ 选择    Enter 插入    Esc 关闭';
+
+  @override
+  String get createSuggestKeys =>
+      '↑↓ 选择    Enter 替换    Shift+Enter 连插    Tab 切分类    Esc 关闭';
+
+  @override
+  String get createSortByPopularity => '按热度';
+
+  @override
+  String get createSortAlphabetically => '按字母';
+
+  @override
+  String get createUpscaleSessionMissing => '未登录(bot 会话缺失)';
+
+  @override
+  String get createSubmittingToBackend => '提交后端…';
+
+  @override
+  String get createNaiUpscaleFailed => 'NAI 超分失败';
+
+  @override
+  String get galleryZipFolderMissing => '单独保存文件夹不存在';
+
+  @override
+  String galleryZipIncomplete(String name) {
+    return '画布「$name」打包未完成，临时图片已保留';
+  }
+
+  @override
+  String get galleryZipSelection => '精选';
+
+  @override
+  String get createPngConvertFailed => '图片无法转换为 PNG';
+
+  @override
+  String get createUpscaleMinimum => '超分辨率需要图片宽高均不少于 16 像素';
 }

@@ -162,6 +162,7 @@ class ParamSlider extends ConsumerWidget {
     this.valueText,
     this.caption,
     this.trailing,
+    this.labelSuffix,
     this.dense = false,
     this.help,
   });
@@ -184,6 +185,7 @@ class ParamSlider extends ConsumerWidget {
   final String? valueText;
   final String? caption;
   final Widget? trailing;
+  final String? labelSuffix;
   final bool dense;
 
   /// 给上则参数说明:标签变成可点的「标签 + 问号」。
@@ -232,9 +234,28 @@ class ParamSlider extends ConsumerWidget {
         Row(
           children: [
             Expanded(
-              child: help == null
+              child: help != null
+                  ? HelpLabel(text: label, help: help!, style: labelStyle)
+                  : labelSuffix == null
                   ? Text(label, style: labelStyle)
-                  : HelpLabel(text: label, help: help!, style: labelStyle),
+                  : Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: label,
+                            style: labelStyle.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          TextSpan(
+                            text: '  $labelSuffix',
+                            style: labelStyle.copyWith(
+                              color: context.scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
             ),
             if (trailing != null) ...[trailing!, const SizedBox(width: 8)],
             if (ref.watch(desktopModeProvider))
@@ -872,7 +893,7 @@ class RefDetailHeader extends ConsumerWidget {
 
 /// 一行字按当前字号排出来有多宽(判一行放不放得下用)。
 double measureText(BuildContext context, String text, TextStyle style) =>
-    (TextPainter(
+    TextPainter.computeWidth(
       text: TextSpan(
         text: text,
         style: DefaultTextStyle.of(context).style.merge(style),
@@ -880,7 +901,7 @@ double measureText(BuildContext context, String text, TextStyle style) =>
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
-    )..layout()).width;
+    );
 
 /// 虚线圆角边框
 class DashedBorderPainter extends CustomPainter {
