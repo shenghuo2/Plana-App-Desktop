@@ -84,6 +84,15 @@ bool webpHasAlpha(Uint8List b) {
   return w > 0 && h > 0 ? (w, h) : null;
 }
 
+Uint8List _extendedHeader((int, int) size, int flags) {
+  final header = Uint8List(10)..[0] = flags;
+  for (var n = 0; n < 3; n++) {
+    header[4 + n] = (size.$1 - 1) >> (8 * n);
+    header[7 + n] = (size.$2 - 1) >> (8 * n);
+  }
+  return header;
+}
+
 /// Update EXIF without changing the WebP bitstream or dropping other RIFF chunks.
 Uint8List editWebpExif(Uint8List bytes, void Function(img.ExifData) edit) {
   final size = webpSizeOf(bytes);
@@ -91,25 +100,31 @@ Uint8List editWebpExif(Uint8List bytes, void Function(img.ExifData) edit) {
   final chunks = BytesBuilder(copy: false);
   void chunk(String tag, Uint8List body) {
     chunks.add(ascii.encode(tag));
-    chunks.add((ByteData(4)..setUint32(0, body.length, Endian.little)).buffer.asUint8List());
+    chunks.add(
+      (ByteData(
+        4,
+      )..setUint32(0, body.length, Endian.little)).buffer.asUint8List(),
+    );
     chunks.add(body);
     if (body.length.isOdd) chunks.addByte(0);
   }
+
   if (String.fromCharCodes(bytes, 12, 16) != 'VP8X') {
-    final header = Uint8List(10);
-    header[0] = 0x08 | (webpHasAlpha(bytes) ? 0x10 : 0);
-    for (var n = 0; n < 3; n++) {
-      header[4+n] = (size.$1 - 1) >> (8*n);
-      header[7+n] = (size.$2 - 1) >> (8*n);
-    }
-    chunk('VP8X', header);
+    chunk(
+      'VP8X',
+      _extendedHeader(size, 0x08 | (webpHasAlpha(bytes) ? 0x10 : 0)),
+    );
   }
   var exif = img.ExifData();
   for (final (id, offset, length) in _riffChunks(bytes)) {
     final body = Uint8List.sublistView(bytes, offset, offset + length);
     if (id == 'EXIF') {
-      final start = body.length >= 6 && ascii.decode(body.sublist(0,4),allowInvalid:true) == 'Exif' ? 6 : 0;
-      exif = img.ExifData.fromInputBuffer(img.InputBuffer(body,offset:start));
+      final start =
+          body.length >= 6 &&
+              ascii.decode(body.sublist(0, 4), allowInvalid: true) == 'Exif'
+          ? 6
+          : 0;
+      exif = img.ExifData.fromInputBuffer(img.InputBuffer(body, offset: start));
     } else if (id == 'VP8X') {
       final header = Uint8List.fromList(body);
       header[0] |= 0x08;
@@ -122,9 +137,11 @@ Uint8List editWebpExif(Uint8List bytes, void Function(img.ExifData) edit) {
   final encoded = img.OutputBuffer();
   exif.write(encoded);
   chunk('EXIF', encoded.getBytes());
-  final out = BytesBuilder(copy: false)..add(Uint8List.sublistView(bytes,0,12))..add(chunks.takeBytes());
+  final out = BytesBuilder(copy: false)
+    ..add(Uint8List.sublistView(bytes, 0, 12))
+    ..add(chunks.takeBytes());
   final result = out.takeBytes();
-  ByteData.sublistView(result).setUint32(4,result.length-8,Endian.little);
+  ByteData.sublistView(result).setUint32(4, result.length - 8, Endian.little);
   return result;
 }
 
@@ -133,14 +150,19 @@ Uint8List editWebpExif(Uint8List bytes, void Function(img.ExifData) edit) {
 /// 跳过不认识的块;还原成 PNG 时随 [readWebpText] 一起写回文字块。
 const _appTextChunk = 'PLTX';
 
-/// 加一个 [_appTextChunk](同关键字的旧块先去掉)。只对扩展格式(VP8X)动手,
-/// 简单格式按规范只能有一个图像块,原样返回。
+/// Replace one application text chunk, promoting simple WebP to extended format when needed.
 Uint8List withWebpText(Uint8List webp, String key, String text) {
-  if (!isWebp(webp) || webp.length < 16 || String.fromCharCodes(webp, 12, 16) != 'VP8X') {
-    return webp;
-  }
+  final size = webpSizeOf(webp);
+  if (size == null) return webp;
   final kb = latin1.encode(key);
-  final out = BytesBuilder(copy: false)..add(Uint8List.sublistView(webp, 0, 12));
+  final out = BytesBuilder(copy: false)
+    ..add(Uint8List.sublistView(webp, 0, 12));
+  if (String.fromCharCodes(webp, 12, 16) != 'VP8X') {
+    out
+      ..add(ascii.encode('VP8X'))
+      ..add(const [10, 0, 0, 0])
+      ..add(_extendedHeader(size, webpHasAlpha(webp) ? 0x10 : 0));
+  }
   for (final (id, start, n) in _riffChunks(webp)) {
     final body = Uint8List.sublistView(webp, start, start + n);
     if (id == _appTextChunk) {
@@ -154,7 +176,11 @@ Uint8List withWebpText(Uint8List webp, String key, String text) {
   final payload = [...kb, 0, ...utf8.encode(text)];
   out
     ..add(ascii.encode(_appTextChunk))
-    ..add((ByteData(4)..setUint32(0, payload.length, Endian.little)).buffer.asUint8List())
+    ..add(
+      (ByteData(
+        4,
+      )..setUint32(0, payload.length, Endian.little)).buffer.asUint8List(),
+    )
     ..add(payload)
     ..add(payload.length.isOdd ? const [0] : const []);
   final res = out.takeBytes();
@@ -182,7 +208,11 @@ Map<String, String> _readExifText(Uint8List b) {
   for (final (id, start, n) in _riffChunks(b)) {
     if (id != 'EXIF') continue;
     var t = start, len = n;
-    if (len >= 6 && b[t] == 0x45 && b[t + 1] == 0x78 && b[t + 2] == 0x69 && b[t + 3] == 0x66) {
+    if (len >= 6 &&
+        b[t] == 0x45 &&
+        b[t + 1] == 0x78 &&
+        b[t + 2] == 0x69 &&
+        b[t + 3] == 0x66) {
       t += 6; // 有的写法前面带 "Exif\0\0"
       len -= 6;
     }
@@ -227,7 +257,11 @@ Uint8List _chunk(String type, List<int> data) {
     ..add((ByteData(4)..setUint32(0, data.length)).buffer.asUint8List())
     ..add(typ)
     ..add(data)
-    ..add((ByteData(4)..setUint32(0, getCrc32(data, getCrc32(typ)))).buffer.asUint8List());
+    ..add(
+      (ByteData(
+        4,
+      )..setUint32(0, getCrc32(data, getCrc32(typ)))).buffer.asUint8List(),
+    );
   return out.takeBytes();
 }
 
@@ -253,7 +287,9 @@ Uint8List _filterRows(Uint8List px, int w, int h, int bpp) {
   final bufs = [b0, b1, b2, b3, b4];
   for (var y = 0; y < h; y++) {
     final cur = Uint8List.sublistView(px, y * stride, (y + 1) * stride);
-    final prev = y > 0 ? Uint8List.sublistView(px, (y - 1) * stride, y * stride) : zero;
+    final prev = y > 0
+        ? Uint8List.sublistView(px, (y - 1) * stride, y * stride)
+        : zero;
     var s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0;
     // 行首 bpp 个字节没有左邻:Sub 照抄、Average 只看上方、Paeth 退化成 Up
     for (var i = 0; i < bpp; i++) {
@@ -324,8 +360,10 @@ Uint8List encodePngWithText(
     ..setUint8(8, 8)
     ..setUint8(9, hasAlpha ? 6 : 2);
   // RLE 策略:只找连续重复,比默认快一倍多、体积只大 2%(后端同款)
-  final idat = ZLibEncoder(level: 6, strategy: ZLibOption.strategyRle)
-      .convert(_filterRows(px, w, h, bpp));
+  final idat = ZLibEncoder(
+    level: 6,
+    strategy: ZLibOption.strategyRle,
+  ).convert(_filterRows(px, w, h, bpp));
   int rank(String k) {
     final i = _textOrder.indexOf(k);
     return i < 0 ? _textOrder.length : i;

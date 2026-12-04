@@ -1651,7 +1651,7 @@ void main() {
   });
   for (final topLevel in [true, false]) {
     testWidgets(
-      'gallery metadata link opens the retained single editor (top navigation $topLevel)',
+      'gallery metadata link opens the active export template (top navigation $topLevel)',
       (tester) async {
         c
             .read(themeSettingsProvider.notifier)
@@ -1677,6 +1677,7 @@ void main() {
         await tap(link);
         final prompt = key('metadata-field-prompt');
         expect(prompt, findsOneWidget);
+        expect(key('metadata-template-selector'), findsOneWidget);
         await tester.enterText(prompt, 'toolbox draft');
         await tap(find.text('批量处理'));
         await tap(find.text('权重转换'));
@@ -1694,6 +1695,7 @@ void main() {
         await tap(key('profile-section-generation'));
         await tap(link);
         expect(find.text('tool detail'), findsNothing);
+        expect(key('metadata-template-selector'), findsOneWidget);
         expect(
           tester.widget<TextField>(prompt).controller!.text,
           'toolbox draft',

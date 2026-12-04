@@ -43,6 +43,7 @@ import 'result_thumb.dart';
 import 'stack_card.dart';
 import 'zip_pack_sheet.dart';
 import '../../../core/util/haptics.dart';
+import '../../../l10n/l10n.dart';
 
 /// 「›」展开:先显示相册封面墙。首个固定相册「全部相册」收纳所有作品；点开后
 /// 按时间分段浏览，仍可切成按角色 / 按画风堆叠(归属见 gallery_groups)。
@@ -659,7 +660,7 @@ class _GalleryGridSheetState extends ConsumerState<_GalleryGridSheet>
     _pickFilter<String?>(
       title: '按模型筛选',
       current: _modelFilter,
-      options: galleryModelFilterOptions(results, byId),
+      options: galleryModelFilterOptions(results, byId, context.l10n),
       onPick: (v) => setState(() => _modelFilter = v),
     );
   }

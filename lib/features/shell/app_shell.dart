@@ -900,49 +900,59 @@ class _DesktopTopBar extends ConsumerWidget {
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(8),
                                 clipBehavior: Clip.antiAlias,
-                                child: InkWell(
-                                  key: ValueKey('desktop-nav-$tab'),
-                                  borderRadius: BorderRadius.circular(8),
-                                  onTap: () => onSelectTab(tab),
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      minHeight: 40,
-                                    ),
-                                    child: Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: compact ? 11 : 12,
-                                        vertical: compact ? 2 : 4,
+                                child: Listener(
+                                  onPointerDown: (event) {
+                                    if (event.buttons == 1) {
+                                      SessionHistory.current?.pointerTab(
+                                        shellTabName(selectedTab),
+                                        shellTabName(tab),
+                                      );
+                                    }
+                                  },
+                                  child: InkWell(
+                                    key: ValueKey('desktop-nav-$tab'),
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () => onSelectTab(tab),
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 40,
                                       ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            icons[tab],
-                                            size: 16,
-                                            color: selectedTab == tab
-                                                ? context.scheme.primary
-                                                : context
-                                                      .scheme
-                                                      .onSurfaceVariant,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            labels[tab],
-                                            maxLines: 1,
-                                            softWrap: false,
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: selectedTab == tab
-                                                  ? FontWeight.w600
-                                                  : FontWeight.w500,
+                                      child: Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: compact ? 11 : 12,
+                                          vertical: compact ? 2 : 4,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              icons[tab],
+                                              size: 16,
                                               color: selectedTab == tab
-                                                  ? context.scheme.onSurface
+                                                  ? context.scheme.primary
                                                   : context
                                                         .scheme
                                                         .onSurfaceVariant,
                                             ),
-                                          ),
-                                        ],
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              labels[tab],
+                                              maxLines: 1,
+                                              softWrap: false,
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: selectedTab == tab
+                                                    ? FontWeight.w600
+                                                    : FontWeight.w500,
+                                                color: selectedTab == tab
+                                                    ? context.scheme.onSurface
+                                                    : context
+                                                          .scheme
+                                                          .onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),

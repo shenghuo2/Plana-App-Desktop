@@ -1,4 +1,4 @@
-import '../../generate/bot_image_price.dart';
+import '../../generate/widgets/generation_cost_pill.dart';
 import '../albums/album_state.dart';
 import '../albums/album_models.dart';
 import '../albums/album_ui.dart';
@@ -24,8 +24,10 @@ import '../../generate/gen_modules.dart';
 import '../../generate/generation_controller.dart';
 import '../../generate/models.dart';
 import '../../generate/cost.dart' show estimateInpaintCost;
+import '../../generate/vibe_encoder.dart'
+    show vibeEncodeFeeKey, vibeEncodeFeeProvider;
 import '../../generate/widgets/common.dart'
-    show ParamSlider, hintSnack, sharedAxisRoute;
+    show ParamSlider, hintSnack, measureText, sharedAxisRoute;
 import '../../import/import_panel.dart';
 import '../../inpaint/inpaint_overlay.dart';
 import '../../inpaint/inpaint_comparison.dart';
@@ -46,6 +48,14 @@ import '../upscale_model.dart';
 import '../super_resolution.dart';
 import 'save_sheet.dart';
 import '../../../l10n/l10n.dart';
+
+/// 数值倍率走图生图的发送尺寸对齐，Max 的结果尺寸由服务端决定。
+({int w, int h}) _redrawOutputSize(int w, int h, EnhanceScale scale) {
+  final target = enhanceTargetSize(w, h, scale);
+  return scale == EnhanceScale.max
+      ? target
+      : img2imgResolution(target.w, target.h);
+}
 
 /// 持久大图层:有字节 → `Image.memory`(gaplessPlayback);否则画一个目标尺寸的空画框。
 /// 生成/查看全程复用同一个 Image widget,借 gaplessPlayback 桥接逐帧预览与终图,消除切换闪烁。
@@ -440,6 +450,21 @@ class RailCollapsedNotifier extends Notifier<bool> {
 
 enum CanvasActionBar { top, bottom, comparison }
 
+class _CanvasTool {
+  const _CanvasTool(
+    this.id,
+    this.icon,
+    this.label,
+    this.onPressed, {
+    this.tooltip,
+  });
+
+  final String id, label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final String? tooltip;
+}
+
 class ResultActions extends ConsumerStatefulWidget {
   const ResultActions({
     super.key,
@@ -758,78 +783,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
     final actions = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: top
-          ? Center(
-              child: Wrap(
-                key: const ValueKey('canvas-primary-tools'),
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 2,
-                runSpacing: 2,
-                children: [
-                  TextButton.icon(
-                    key: const ValueKey('canvas-inpaint'),
-                    style: style,
-                    onPressed: canAct ? () => _inpaint(context, ref) : null,
-                    icon: const Icon(Icons.brush_outlined, size: 17),
-                    label: Text(context.l10n.inpaint),
-                  ),
-                  TextButton.icon(
-                    key: const ValueKey('canvas-upscale'),
-                    style: style,
-                    onPressed: canAct && !_upscaling
-                        ? () => _upscale(
-                            context,
-                            ref,
-                            requestedMethod: UpscaleMethod.redraw,
-                          )
-                        : null,
-                    icon: const Icon(Icons.open_in_full, size: 17),
-                    label: Text(context.l10n.img2imgUpscale),
-                  ),
-                  Tooltip(
-                    message: _superResolutionTooltip,
-                    child: TextButton.icon(
-                      key: const ValueKey('canvas-super-resolution'),
-                      style: style,
-                      onPressed: canAct && !_upscaling
-                          ? () => _upscale(
-                              context,
-                              ref,
-                              requestedMethod: UpscaleMethod.naiV5,
-                            )
-                          : null,
-                      icon: const Icon(Icons.photo_size_select_large, size: 17),
-                      label: Text(context.l10n.upscaleResolution),
-                    ),
-                  ),
-                  SizedBox(
-                    height: 18,
-                    child: VerticalDivider(
-                      width: 10,
-                      thickness: 1,
-                      color: scheme.outlineVariant.withValues(alpha: .8),
-                    ),
-                  ),
-                  TextButton.icon(
-                    key: const ValueKey('canvas-import'),
-                    style: style,
-                    onPressed: canAct ? () => _import(context, ref) : null,
-                    icon: const Icon(Icons.input, size: 17),
-                    label: Text(context.l10n.importLabel),
-                  ),
-                  TextButton.icon(
-                    key: const ValueKey('canvas-director-tools'),
-                    style: style,
-                    onPressed: canAct
-                        ? () => openDirectorTools(context, ref, result)
-                        : null,
-                    icon: const Icon(Icons.movie_filter_outlined, size: 17),
-                    label: Text(context.l10n.desktopDirectorTools),
-                  ),
-                  _baseImageButton(style: style, enabled: canAct),
-                ],
-              ),
-            )
+          ? _canvasTopActions(canAct)
           : LayoutBuilder(
               builder: (context, bounds) {
                 final scale = MediaQuery.textScalerOf(context).scale(1);
@@ -1042,26 +996,112 @@ class _ActionRailState extends ConsumerState<ResultActions> {
     );
   }
 
-  Widget _baseImageButton({required ButtonStyle style, required bool enabled}) {
+  Widget _canvasTopActions(bool canAct) {
+    final l = context.l10n;
     final model = ref.watch(generateProvider.select((s) => s.params.model));
     final supported = providerOfModel(model) == GenProvider.nai;
-    return Tooltip(
-      message: supported
-          ? context.l10n.useImageAsInput
-          : context.l10n.noImg2img,
-      child: TextButton.icon(
-        key: const ValueKey('canvas-use-base'),
-        style: style,
-        onPressed: enabled && supported && !_settingBaseImage
-            ? _useAsBaseImage
-            : null,
-        icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
-        label: Text(
-          _settingBaseImage
-              ? context.l10n.loadingImageUi
-              : context.l10n.baseImageAction,
-        ),
+    final baseHint = _settingBaseImage
+        ? l.loadingImageUi
+        : supported
+        ? l.useImageAsInput
+        : l.noImg2img;
+    final tools = [
+      _CanvasTool(
+        'inpaint',
+        Icons.brush_outlined,
+        l.inpaint,
+        canAct ? () => _inpaint(context, ref) : null,
       ),
+      _CanvasTool(
+        'upscale',
+        Icons.open_in_full,
+        l.img2imgUpscale,
+        canAct && !_upscaling
+            ? () =>
+                  _upscale(context, ref, requestedMethod: UpscaleMethod.redraw)
+            : null,
+      ),
+      _CanvasTool(
+        'super-resolution',
+        Icons.photo_size_select_large,
+        l.upscaleResolution,
+        canAct && !_upscaling
+            ? () => _upscale(context, ref, requestedMethod: UpscaleMethod.naiV5)
+            : null,
+        tooltip: '${l.upscaleResolution}\n$_superResolutionTooltip',
+      ),
+      _CanvasTool(
+        'import',
+        Icons.input,
+        l.importLabel,
+        canAct ? () => _import(context, ref) : null,
+      ),
+      _CanvasTool(
+        'director-tools',
+        Icons.movie_filter_outlined,
+        l.canvasDirectorLabel,
+        canAct ? () => openDirectorTools(context, ref, result) : null,
+        tooltip: l.desktopDirectorTools,
+      ),
+      _CanvasTool(
+        'use-base',
+        Icons.add_photo_alternate_outlined,
+        _settingBaseImage ? l.loadingImageUi : l.canvasBaseImageLabel,
+        canAct && supported && !_settingBaseImage ? _useAsBaseImage : null,
+        tooltip: '${l.baseImageAction}\n$baseHint',
+      ),
+    ];
+    const padding = 8.0, iconSize = 18.0, labelGap = 6.0, spacing = 4.0;
+    final textStyle = context.texts.labelLarge!;
+    final labeledWidth = tools.fold<double>(
+      spacing * (tools.length - 1),
+      (width, tool) =>
+          width +
+          2 * padding +
+          iconSize +
+          labelGap +
+          measureText(context, tool.label, textStyle).ceilToDouble(),
+    );
+    final style = TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: padding),
+      minimumSize: const Size(36, 36),
+      visualDensity: VisualDensity.standard,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: textStyle,
+    );
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final showLabels = bounds.maxWidth >= labeledWidth;
+        return Center(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              key: const ValueKey('canvas-primary-tools'),
+              mainAxisSize: MainAxisSize.min,
+              spacing: spacing,
+              children: [
+                for (final tool in tools)
+                  Tooltip(
+                    message: tool.tooltip ?? tool.label,
+                    child: TextButton(
+                      key: ValueKey('canvas-${tool.id}'),
+                      style: style,
+                      onPressed: tool.onPressed,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: labelGap,
+                        children: [
+                          Icon(tool.icon, size: iconSize),
+                          if (showLabels) Text(tool.label, maxLines: 1),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -1120,7 +1160,11 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       );
     } catch (error) {
       if (mounted) {
-        hintSnack(context, '基础图像载入失败：$error', icon: Icons.error_outline);
+        hintSnack(
+          context,
+          context.l10n.galleryBaseLoadFailed(error.toString()),
+          icon: Icons.error_outline,
+        );
       }
     } finally {
       if (mounted) setState(() => _settingBaseImage = false);
@@ -1141,7 +1185,11 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       return directory;
     } catch (error) {
       if (mounted) {
-        hintSnack(context, '文件夹选择失败：$error', icon: Icons.error_outline);
+        hintSnack(
+          context,
+          context.l10n.galleryFolderFailed(error.toString()),
+          icon: Icons.error_outline,
+        );
       }
       return null;
     } finally {
@@ -1178,13 +1226,17 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       if (context.mounted) {
         hintSnack(
           context,
-          '已保存到 ${file.path}',
+          context.l10n.savedToNamed(file.path),
           icon: Icons.check_circle_outline,
         );
       }
     } catch (error) {
       if (context.mounted) {
-        hintSnack(context, '保存失败：$error', icon: Icons.error_outline);
+        hintSnack(
+          context,
+          context.l10n.saveFailedWith(error.toString()),
+          icon: Icons.error_outline,
+        );
       }
     } finally {
       release();
@@ -1391,7 +1443,11 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       await _chooseUpscale(context, ref, requestedMethod);
     } catch (e) {
       if (context.mounted) {
-        hintSnack(context, '放大失败: $e', icon: Icons.error_outline);
+        hintSnack(
+          context,
+          context.l10n.upscaleFailed(e.toString()),
+          icon: Icons.error_outline,
+        );
       }
     } finally {
       if (mounted) setState(() => _upscaling = false);
@@ -1429,7 +1485,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       if (!naiV5Ok) {
         hintSnack(
           context,
-          '源图 $w×$h 超过 3,145,728 像素,超分不受理',
+          context.l10n.upscaleTooLarge(w, h),
           icon: Icons.error_outline,
         );
         return;
@@ -1467,8 +1523,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
         : isModalModel(curModel)
         ? context.l10n.redrawModelUnsupported(curModel)
         : scales.isEmpty
-        ? '源图 $w×$h 已超过图生图的 3,145,728 像素上限。'
-              '请使用超分前的原图或较小图片；下方设置仍可调整。'
+        ? context.l10n.galleryInputTooLarge(w, h)
         : null;
 
     // 1. 上次那套参数(不可用的方式/倍率就地回退,免得面板一开就是个死选项)。
@@ -1616,10 +1671,8 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       return;
     }
     final isMax = scale.factor == null;
-    final target = enhanceTargetSize(source.width, source.height, scale);
-    final t = isMax
-        ? (w: source.width, h: source.height)
-        : img2imgResolution(target.w, target.h);
+    final target = _redrawOutputSize(source.width, source.height, scale);
+    final t = isMax ? (w: source.width, h: source.height) : target;
     unawaited(
       ref
           .read(generationProvider.notifier)
@@ -2132,7 +2185,7 @@ class _UpscalePanelState extends ConsumerState<_UpscalePanel> {
   ({int w, int h}) get _target {
     final w = _w, h = _h;
     return switch (_method) {
-      UpscaleMethod.redraw => enhanceTargetSize(w, h, _s.enhanceScale),
+      UpscaleMethod.redraw => _redrawOutputSize(w, h, _s.enhanceScale),
       UpscaleMethod.naiV5 => naiV5UpscaleTargetSize(w, h),
     };
   }
@@ -2155,14 +2208,18 @@ class _UpscalePanelState extends ConsumerState<_UpscalePanel> {
     final input = widget.redrawInput;
     if (input == null) return null;
     final t = _target;
+    final encodeFee =
+        ref.watch(vibeEncodeFeeProvider(vibeEncodeFeeKey(input))).value ?? 0;
     return estimateInpaintCost(
-      input,
-      isOpus: ref.read(anlasProvider).value?.isOpus ?? false,
-      sendW: t.w,
-      sendH: t.h,
-      strength: _s.strength,
-      v5Charged: ref.read(v5ChargedProvider),
-    );
+          input,
+          isOpus: ref.watch(generationOpusProvider),
+          sendW: t.w,
+          sendH: t.h,
+          strength: _s.strength,
+          v5Charged: ref.watch(v5ChargedProvider),
+          inpaint: false,
+        ) +
+        encodeFee;
   }
 
   /// 超分那一句话说明(含价钱);尺寸不受理时说清为什么。
@@ -2492,13 +2549,6 @@ class _UpscalePanelState extends ConsumerState<_UpscalePanel> {
   /// tertiaryContainer 的浅粉(角色计数、灵感「随机」徽章同款),
   /// 免费或算不出时才是中性半透明。
   Widget _cta(ColorScheme scheme, ({int w, int h}) t, int? cost) {
-    final input = widget.redrawInput;
-    final quote = _isRedraw && input != null && cost != null
-        ? ref.watch(botImagePriceProvider(input.params.model))
-        : null;
-    final paid = quote != null ? !quote.free : cost != null && cost > 0;
-    // 底色换了字色就得跟着换到配套那支;中性底那档才走按钮的 onPrimary。
-    final fg = paid ? scheme.onTertiaryContainer : scheme.onPrimary;
     return FilledButton(
       key: const ValueKey('upscale-confirm'),
       style: FilledButton.styleFrom(
@@ -2540,36 +2590,20 @@ class _UpscalePanelState extends ConsumerState<_UpscalePanel> {
               ),
             ],
             const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: paid
-                    ? scheme.tertiaryContainer
-                    : scheme.onPrimary.withValues(alpha: .16),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (quote == null) ...[
-                    Icon(Icons.toll, size: 12, color: fg),
-                    const SizedBox(width: 3),
-                  ],
-                  Text(
-                    quote?.label(context.l10n) ?? '${cost ?? '—'}',
-                    style: _pill(fg),
-                  ),
-                ],
-              ),
-            ),
+            if (cost == null)
+              const Text('—')
+            else if (_isRedraw)
+              GenerationCostPill(
+                model: widget.redrawInput!.params.model,
+                cost: cost,
+              )
+            else
+              CostPill(cost: cost),
           ],
         ),
       ),
     );
   }
-
-  TextStyle _pill(Color fg) =>
-      TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg);
 }
 
 class _SaveAlbumChip extends ConsumerWidget {

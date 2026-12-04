@@ -88,7 +88,12 @@ class _OrganizeState extends ConsumerState<_Organize> {
           padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Row(
             children: [
-              Expanded(child: Text(l10nNow.desktopOrganizeIntoGalleries, style: context.texts.titleLarge)),
+              Expanded(
+                child: Text(
+                  l10nNow.desktopOrganizeIntoGalleries,
+                  style: context.texts.titleLarge,
+                ),
+              ),
               TextButton.icon(
                 onPressed: _busy
                     ? null
@@ -113,9 +118,10 @@ class _OrganizeState extends ConsumerState<_Organize> {
             spacing: 8,
             children: [
               for (final (a, label) in [
-                (_Action.move, '移动'),
-                (_Action.add, '添加'),
-                if (widget.sourceAlbum != null) (_Action.remove, '从本图库移除'),
+                (_Action.move, context.l10n.move),
+                (_Action.add, context.l10n.add),
+                if (widget.sourceAlbum != null)
+                  (_Action.remove, context.l10n.galleryRemoveHere),
               ])
                 ChoiceChip(
                   label: Text(label),
@@ -137,7 +143,9 @@ class _OrganizeState extends ConsumerState<_Organize> {
               if (_action != _Action.add && widget.sourceAlbum == null) ...[
                 ListTile(
                   title: Text(l10nNow.desktopRemoveFromWhichGalleries),
-                  subtitle: Text(l10nNow.desktopOnlyMoveImagesFromTheSelectedSourceGalleries),
+                  subtitle: Text(
+                    l10nNow.desktopOnlyMoveImagesFromTheSelectedSourceGalleries,
+                  ),
                 ),
                 for (final a in data.albums.where(
                   (a) => sourceIds.contains(a.id),
@@ -157,16 +165,30 @@ class _OrganizeState extends ConsumerState<_Organize> {
                           }),
                   ),
                 if (sourceIds.isEmpty)
-                  ListTile(title: Text(l10nNow.desktopTheseImagesHaveNoGalleryYetUseAdd)),
+                  ListTile(
+                    title: Text(
+                      l10nNow.desktopTheseImagesHaveNoGalleryYetUseAdd,
+                    ),
+                  ),
                 const Divider(),
               ] else if (_action != _Action.add)
                 ListTile(
-                  title: Text('来源：${data.name(widget.sourceAlbum)}'),
-                  subtitle: Text(l10nNow.desktopKeepMembershipsInOtherGalleries),
+                  title: Text(
+                    context.l10n.gallerySourceName(
+                      data.name(widget.sourceAlbum, context.l10n),
+                    ),
+                  ),
+                  subtitle: Text(
+                    l10nNow.desktopKeepMembershipsInOtherGalleries,
+                  ),
                 ),
               if (_action != _Action.remove) ...[
                 ListTile(
-                  title: Text(_action == _Action.add ? '添加到（可多选）' : '移动到'),
+                  title: Text(
+                    _action == _Action.add
+                        ? context.l10n.galleryAddToMany
+                        : context.l10n.moveTo,
+                  ),
                 ),
                 for (final a in data.albums)
                   CheckboxListTile(
@@ -184,7 +206,8 @@ class _OrganizeState extends ConsumerState<_Organize> {
                       }
                     }),
                   ),
-                if (data.albums.isEmpty) ListTile(title: Text(l10nNow.desktopCreateAGalleryFirst)),
+                if (data.albums.isEmpty)
+                  ListTile(title: Text(l10nNow.desktopCreateAGalleryFirst)),
               ],
             ],
           ),
@@ -196,7 +219,11 @@ class _OrganizeState extends ConsumerState<_Organize> {
             child: Column(
               children: [
                 Text(
-                  '涉及 $count 张${live.length > count ? ' · ${live.length - count} 张不属于所选来源' : ''}',
+                  [
+                    context.l10n.galleryAffected(count),
+                    if (live.length > count)
+                      context.l10n.galleryOutsideSource(live.length - count),
+                  ].join(' · '),
                 ),
                 const SizedBox(height: 10),
                 SizedBox(
@@ -206,11 +233,11 @@ class _OrganizeState extends ConsumerState<_Organize> {
                     onPressed: canSubmit ? _submit : null,
                     child: Text(
                       _busy
-                          ? '保存中…'
+                          ? context.l10n.savingEllipsis
                           : '${switch (_action) {
-                              _Action.move => '移动',
-                              _Action.add => '添加',
-                              _Action.remove => '移除',
+                              _Action.move => context.l10n.move,
+                              _Action.add => context.l10n.add,
+                              _Action.remove => context.l10n.remove,
                             }} ($count)',
                     ),
                   ),

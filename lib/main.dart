@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/app_info.dart';
 import 'core/auth/auth_mode.dart';
 import 'core/auth/credential_store.dart';
+import 'core/auth/extended_access.dart';
 import 'core/auth/secure_storage.dart';
 import 'core/net/network_proxy.dart';
 import 'core/platform/clipboard_image.dart';
@@ -109,10 +110,17 @@ Future<void> _startApplication() async {
   await tagDbReady;
   final themeInit = loadThemeSettings(stores.prefs);
   final editorSessions = EditorSessions();
+  final extendedAccess =
+      !Platform.isWindows ||
+      await loadWindowsExtendedAccess(
+        stores.prefs,
+        readCredential: (key) => creds.read(key: key),
+      );
   runApp(
     ProviderScope(
       overrides: [
         appStoresProvider.overrideWithValue(stores),
+        initialExtendedAccessProvider.overrideWithValue(extendedAccess),
         editorSessionsProvider.overrideWithValue(editorSessions),
         secureStorageProvider.overrideWithValue(creds),
         networkProxyRuntimeProvider.overrideWithValue(networkProxy),

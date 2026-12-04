@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import '../../core/auth/extended_access.dart';
 import 'dart:io';
 import '../inspiration/external/oc_source_page.dart';
 
@@ -1017,7 +1018,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
   @override
   Widget build(BuildContext context) {
-    final authed = ref.watch(botSessionProvider).value != null;
+    final authed =
+        ref.watch(extendedAccessProvider) &&
+        ref.watch(botSessionProvider).value != null;
     final job = ref.watch(cloudJobProvider);
     final driveEmail = ref.watch(googleDriveAuthProvider);
     ref.listen(cloudJobProvider, (prev, next) {

@@ -1033,6 +1033,11 @@ class _SectionRowState extends ConsumerState<_SectionRow> {
                               ),
                             ),
                           IconButton(
+                            constraints: const BoxConstraints.tightFor(
+                              width: 28,
+                              height: 32,
+                            ),
+                            padding: EdgeInsets.zero,
                             tooltip: s.enabled
                                 ? context.l10n.disableSection
                                 : context.l10n.enableSection,
@@ -1049,6 +1054,11 @@ class _SectionRowState extends ConsumerState<_SectionRow> {
                             ),
                           ),
                           IconButton(
+                            constraints: const BoxConstraints.tightFor(
+                              width: 28,
+                              height: 32,
+                            ),
+                            padding: EdgeInsets.zero,
                             tooltip: context.l10n.deleteSection,
                             onPressed: () => _remove(context, ref),
                             icon: Icon(
