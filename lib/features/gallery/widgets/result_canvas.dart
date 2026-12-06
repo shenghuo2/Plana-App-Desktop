@@ -496,16 +496,42 @@ class ResultActions extends ConsumerStatefulWidget {
   ConsumerState<ResultActions> createState() => _ActionRailState();
 }
 
+enum _CanvasAction { saving, choosingDirectory, settingBaseImage, upscaling }
+
+sealed class _CompareHold {
+  const _CompareHold();
+}
+
+final class _CompareInactive extends _CompareHold {
+  const _CompareInactive();
+}
+
+final class _ComparePointerHold extends _CompareHold {
+  const _ComparePointerHold(this.pointerId, this.generation);
+
+  final int pointerId;
+  final int generation;
+}
+
+final class _CompareKeyboardHold extends _CompareHold {
+  const _CompareKeyboardHold(this.generation);
+
+  final int generation;
+}
+
 class _ActionRailState extends ConsumerState<ResultActions> {
   ResultImage get result => widget.result!;
   bool _historyHovered = false;
-  bool _saving = false;
-  bool _choosingDirectory = false;
-  bool _settingBaseImage = false;
-  bool _upscaling = false;
+  _CanvasAction? _activeAction;
+  bool get _saving =>
+      _activeAction == _CanvasAction.saving ||
+      _activeAction == _CanvasAction.choosingDirectory;
+  bool get _choosingDirectory =>
+      _activeAction == _CanvasAction.choosingDirectory;
+  bool get _settingBaseImage => _activeAction == _CanvasAction.settingBaseImage;
+  bool get _upscaling => _activeAction == _CanvasAction.upscaling;
   int _compareGeneration = 0;
-  bool _holdingComparison = false;
-  int? _comparePointer;
+  _CompareHold _compareHold = const _CompareInactive();
   Future<Uint8List?>? _comparison;
   late final ComparePreviewNotifier _comparisonNotifier;
   final _compareFocus = FocusNode(debugLabel: 'Hold old inpaint result');
@@ -524,8 +550,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
             widget.result?.hasInpaintComparison != true) ||
         (oldWidget.enabled && !widget.enabled)) {
       _compareGeneration++;
-      _holdingComparison = false;
-      _comparePointer = null;
+      _compareHold = const _CompareInactive();
       _comparison = null;
       Future.microtask(() => _comparisonNotifier.hide(this));
     }
@@ -534,7 +559,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
   @override
   void dispose() {
     _compareGeneration++;
-    _holdingComparison = false;
+    _compareHold = const _CompareInactive();
     Future.microtask(() => _comparisonNotifier.hide(this));
     _compareFocus.dispose();
     super.dispose();
@@ -1106,26 +1131,32 @@ class _ActionRailState extends ConsumerState<ResultActions> {
   }
 
   Future<void> _useAsBaseImage() async {
-    if (_settingBaseImage) return;
+    if (_activeAction != null) return;
     final image = result;
     final canvasId = ref.read(canvasWorkspaceProvider).activeId;
-    setState(() => _settingBaseImage = true);
+    setState(() => _activeAction = _CanvasAction.settingBaseImage);
     try {
       // Read this displayed result, never its original generation input or the
       // temporary image shown while the comparison button is held.
       final bytes =
           image.bytes ??
           await ref.read(appStoresProvider).gallery.readImage(image.id);
-      if (!mounted || ref.read(canvasWorkspaceProvider).activeId != canvasId) {
+      if (!mounted ||
+          widget.result?.id != image.id ||
+          ref.read(canvasWorkspaceProvider).activeId != canvasId) {
         return;
       }
       if (bytes == null) throw StateError(context.l10n.imageNotReady);
       final base = await prepareImg2ImgBase(bytes);
-      if (!mounted || ref.read(canvasWorkspaceProvider).activeId != canvasId) {
+      if (!mounted ||
+          widget.result?.id != image.id ||
+          ref.read(canvasWorkspaceProvider).activeId != canvasId) {
         return;
       }
       await ref.read(genModulesProvider.future);
-      if (!mounted || ref.read(canvasWorkspaceProvider).activeId != canvasId) {
+      if (!mounted ||
+          widget.result?.id != image.id ||
+          ref.read(canvasWorkspaceProvider).activeId != canvasId) {
         return;
       }
       if (providerOfModel(ref.read(generateProvider).params.model) !=
@@ -1167,22 +1198,26 @@ class _ActionRailState extends ConsumerState<ResultActions> {
         );
       }
     } finally {
-      if (mounted) setState(() => _settingBaseImage = false);
+      if (mounted) setState(() => _activeAction = null);
     }
   }
 
+  Future<String?> _pickDirectory() async {
+    final previous = ref.read(desktopSaveDirectoryProvider);
+    final directory = await FilePicker.platform.getDirectoryPath(
+      dialogTitle: context.l10n.chooseAssetName,
+      initialDirectory: previous,
+    );
+    if (!mounted || directory == null) return null;
+    await ref.read(desktopSaveDirectoryProvider.notifier).select(directory);
+    return directory;
+  }
+
   Future<String?> _chooseDirectory() async {
-    if (_choosingDirectory) return null;
-    setState(() => _choosingDirectory = true);
+    if (_activeAction != null) return null;
+    setState(() => _activeAction = _CanvasAction.choosingDirectory);
     try {
-      final previous = ref.read(desktopSaveDirectoryProvider);
-      final directory = await FilePicker.platform.getDirectoryPath(
-        dialogTitle: context.l10n.chooseAssetName,
-        initialDirectory: previous,
-      );
-      if (!mounted || directory == null) return null;
-      await ref.read(desktopSaveDirectoryProvider.notifier).select(directory);
-      return directory;
+      return await _pickDirectory();
     } catch (error) {
       if (mounted) {
         hintSnack(
@@ -1193,21 +1228,26 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       }
       return null;
     } finally {
-      if (mounted) setState(() => _choosingDirectory = false);
+      if (mounted) setState(() => _activeAction = null);
     }
   }
 
   Future<void> _saveInDirectory(BuildContext context) async {
-    if (_saving) return;
-    setState(() => _saving = true);
+    if (_activeAction != null) return;
+    setState(() => _activeAction = _CanvasAction.saving);
     final image = result;
     final gallery = ref.read(galleryProvider.notifier);
     final temporary = ref.read(appStoresProvider).temporaryGallery;
     final release = temporary.holdImage(image.id);
     try {
-      final directory =
-          ref.read(desktopSaveDirectoryProvider) ?? await _chooseDirectory();
-      if (!context.mounted || directory == null) return;
+      var directory = ref.read(desktopSaveDirectoryProvider);
+      if (directory == null) {
+        setState(() => _activeAction = _CanvasAction.choosingDirectory);
+        directory = await _pickDirectory();
+        if (!context.mounted || directory == null) return;
+        setState(() => _activeAction = _CanvasAction.saving);
+      }
+      if (!context.mounted) return;
       final settings = await ref.read(saveSettingsProvider.future);
       if (!context.mounted) return;
       final bytes =
@@ -1240,7 +1280,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
       }
     } finally {
       release();
-      if (mounted) setState(() => _saving = false);
+      if (mounted) setState(() => _activeAction = null);
     }
   }
 
@@ -1249,7 +1289,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
     child: Focus(
       focusNode: _compareFocus,
       onFocusChange: (focused) {
-        if (!focused) _compare(false);
+        if (!focused) _endCompare();
       },
       onKeyEvent: (_, event) {
         final key = event.logicalKey;
@@ -1257,7 +1297,13 @@ class _ActionRailState extends ConsumerState<ResultActions> {
             key != LogicalKeyboardKey.enter) {
           return KeyEventResult.ignored;
         }
-        if (enabled && event is! KeyRepeatEvent) _compare(event is! KeyUpEvent);
+        if (enabled && event is! KeyRepeatEvent) {
+          if (event is KeyUpEvent) {
+            if (_compareHold is _CompareKeyboardHold) _endCompare();
+          } else {
+            _startCompare(pointerId: null);
+          }
+        }
         return KeyEventResult.handled;
       },
       child: MouseRegion(
@@ -1268,15 +1314,22 @@ class _ActionRailState extends ConsumerState<ResultActions> {
               ? (event) {
                   if (event.buttons != 1) return;
                   _compareFocus.requestFocus();
-                  _comparePointer = event.pointer;
-                  _compare(true);
+                  _startCompare(pointerId: event.pointer);
                 }
               : null,
           onPointerUp: (event) {
-            if (_comparePointer == event.pointer) _compare(false);
+            if (_compareHold case _ComparePointerHold(
+              :final pointerId,
+            ) when pointerId == event.pointer) {
+              _endCompare();
+            }
           },
           onPointerCancel: (event) {
-            if (_comparePointer == event.pointer) _compare(false);
+            if (_compareHold case _ComparePointerHold(
+              :final pointerId,
+            ) when pointerId == event.pointer) {
+              _endCompare();
+            }
           },
           child: Semantics(
             button: true,
@@ -1325,22 +1378,38 @@ class _ActionRailState extends ConsumerState<ResultActions> {
     return from == null ? null : store.readImage(from);
   }
 
-  Future<void> _compare(bool down) async {
+  void _endCompare() {
+    if (!mounted) return;
+    _compareGeneration++;
+    _compareHold = const _CompareInactive();
+    _comparisonNotifier.hide(this);
+  }
+
+  void _compare(bool down) {
+    if (down) {
+      unawaited(_startCompare(pointerId: null));
+    } else {
+      _endCompare();
+    }
+  }
+
+  Future<void> _startCompare({required int? pointerId}) async {
     if (!mounted) return;
     final generation = ++_compareGeneration;
-    _holdingComparison = down;
-    if (!down) {
-      _comparePointer = null;
-      _comparisonNotifier.hide(this);
-      return;
-    }
+    _compareHold = pointerId != null
+        ? _ComparePointerHold(pointerId, generation)
+        : _CompareKeyboardHold(generation);
     final image = widget.result;
     if (image == null) return;
-    bool active() =>
-        mounted &&
-        _holdingComparison &&
-        generation == _compareGeneration &&
-        widget.result?.id == image.id;
+    bool active() {
+      if (!mounted || widget.result?.id != image.id) return false;
+      return switch (_compareHold) {
+        _ComparePointerHold(generation: final g) ||
+        _CompareKeyboardHold(generation: final g) => g == generation,
+        _CompareInactive() => false,
+      };
+    }
+
     try {
       final bytes = await (_comparison ??= _loadComparison(image));
       if (!mounted || !active()) return;
@@ -1437,8 +1506,10 @@ class _ActionRailState extends ConsumerState<ResultActions> {
     WidgetRef ref, {
     UpscaleMethod? requestedMethod,
   }) async {
-    if (_upscaling || !widget.enabled || widget.result == null) return;
-    setState(() => _upscaling = true);
+    if (_activeAction != null || !widget.enabled || widget.result == null) {
+      return;
+    }
+    setState(() => _activeAction = _CanvasAction.upscaling);
     try {
       await _chooseUpscale(context, ref, requestedMethod);
     } catch (e) {
@@ -1450,7 +1521,7 @@ class _ActionRailState extends ConsumerState<ResultActions> {
         );
       }
     } finally {
-      if (mounted) setState(() => _upscaling = false);
+      if (mounted) setState(() => _activeAction = null);
     }
   }
 

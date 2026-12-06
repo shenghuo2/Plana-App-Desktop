@@ -133,9 +133,9 @@ class GenJob {
     total: total ?? this.total,
     prepPct: prepPct ?? this.prepPct,
     preview: preview ?? this.preview,
-    pasteUnder: pasteUnder,
-    pasteAt: pasteAt,
-    pasteSize: pasteSize,
+    pasteUnder: clearPaste ? null : pasteUnder,
+    pasteAt: clearPaste ? null : pasteAt,
+    pasteSize: clearPaste ? null : pasteSize,
     note: clearNote ? null : (note ?? this.note),
     taskId: taskId ?? this.taskId,
   );

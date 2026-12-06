@@ -166,6 +166,43 @@ const kFirstImageHintFallback = 25;
 String idleLabel(int s) =>
     s == 0 ? l10nNow.createNoAutoStop : l10nNow.createDurationMinutes(s ~/ 60);
 
+/// 租卡生命周期的互斥状态视图,由 [RentalState.lifecycle] 暴露给调用方做穷尽匹配。
+sealed class RentalLifecycle {
+  const RentalLifecycle();
+}
+
+final class RentalUnauthed extends RentalLifecycle {
+  const RentalUnauthed();
+}
+
+final class RentalIdle extends RentalLifecycle {
+  const RentalIdle();
+}
+
+final class RentalStarting extends RentalLifecycle {
+  const RentalStarting({this.machines = const []});
+
+  final List<RentalMachine> machines;
+}
+
+final class RentalRunning extends RentalLifecycle {
+  const RentalRunning({this.machines = const []});
+
+  final List<RentalMachine> machines;
+}
+
+final class RentalEnding extends RentalLifecycle {
+  const RentalEnding({this.machines = const []});
+
+  final List<RentalMachine> machines;
+}
+
+final class RentalFailed extends RentalLifecycle {
+  const RentalFailed(this.note);
+
+  final String note;
+}
+
 /// 与服务端 `Rental.state` 对齐(none / creating / ready / ending / failed)。
 enum RentalStatus { none, creating, ready, ending, failed }
 
@@ -336,6 +373,17 @@ class RentalState {
 
   /// 还能加开几台。
   int get room => (maxCount - count).clamp(0, maxCount);
+
+  RentalLifecycle get lifecycle {
+    if (!authed) return const RentalUnauthed();
+    return switch (status) {
+      RentalStatus.none => const RentalIdle(),
+      RentalStatus.creating => RentalStarting(machines: machines),
+      RentalStatus.ready => RentalRunning(machines: machines),
+      RentalStatus.ending => RentalEnding(machines: machines),
+      RentalStatus.failed => RentalFailed(note),
+    };
+  }
 
   bool get active =>
       status == RentalStatus.creating ||
@@ -596,8 +644,12 @@ final gpuRentalProvider = NotifierProvider<GpuRentalNotifier, RentalState>(
   GpuRentalNotifier.new,
 );
 
+enum _RentalOp { none, starting, stopping }
+
 class GpuRentalNotifier extends Notifier<RentalState> {
   Timer? _poll;
+  _RentalOp _op = _RentalOp.none;
+  int _authEpoch = 0;
 
   /// 上一次 status 成功回来时,服务端名下**到底有没有机器**。
   ///
@@ -631,6 +683,7 @@ class GpuRentalNotifier extends Notifier<RentalState> {
       },
     );
     ref.onDispose(() {
+      _authEpoch++;
       _poll?.cancel();
       life.dispose();
     });
@@ -639,7 +692,10 @@ class GpuRentalNotifier extends Notifier<RentalState> {
     // 服务端 img_rentals.json 落盘 + _load() 恢复,状态一直在。
     ref.listen(botSessionProvider, (_, next) {
       final id = next.value?.sessionId;
+      _authEpoch++;
       if (id == null || id.isEmpty) {
+        _op = _RentalOp.none;
+        _serverHasRental = false;
         _poll?.cancel();
         state = const RentalState(authed: false);
       } else {
@@ -653,7 +709,7 @@ class GpuRentalNotifier extends Notifier<RentalState> {
 
   void _rearm() {
     _poll?.cancel();
-    if (!state.active) return;
+    if (!ref.mounted || !state.authed || !state.active) return;
     _poll = Timer(
       state.status == RentalStatus.creating ? _pollBooting : _pollEvery,
       refresh,
@@ -663,13 +719,18 @@ class GpuRentalNotifier extends Notifier<RentalState> {
   /// 拉一次状态。失败不清空已有读数 —— 网络抖一下就把运行中的实例显示成
   /// 「未启动」,用户会以为机器已经关了,那才是最贵的误导。
   Future<void> refresh() async {
+    final epoch = _authEpoch;
     final sid = _session;
     if (sid == null || sid.isEmpty) {
+      _op = _RentalOp.none;
+      _serverHasRental = false;
+      _poll?.cancel();
       state = const RentalState(authed: false);
       return;
     }
     try {
       final j = await _client.rentalStatus(sid);
+      if (!ref.mounted || epoch != _authEpoch) return;
       if (j['ok'] != true) {
         state = state.copyWith(error: j['message'] as String? ?? '');
       } else {
@@ -677,9 +738,9 @@ class GpuRentalNotifier extends Notifier<RentalState> {
         final next = state.merge(j, _now()).copyWith(error: '');
         _serverHasRental = next.status != RentalStatus.none;
         // 开机在途时别被一次「还没登记上」的轮询打回未启动:start 那边是先
-        // 落盘再建机器,理论上查得到,但两条请求赛跑不值得赌。请求还在飞的
-        // 期间只允许状态往前走(creating → ready),不许被打回。
-        if (state.busy && next.status == RentalStatus.none) {
+        // 落盘再建机器,理论上查得到,但两条请求赛跑不值得赌。仅开机请求在飞的
+        // 期间只允许状态往前走(creating → ready),关机在途则允许看到 none。
+        if (_op == _RentalOp.starting && next.status == RentalStatus.none) {
           // 保持现状
         } else if (was == RentalStatus.creating &&
             next.status == RentalStatus.none) {
@@ -698,6 +759,7 @@ class GpuRentalNotifier extends Notifier<RentalState> {
         }
       }
     } catch (e) {
+      if (!ref.mounted || epoch != _authEpoch) return;
       state = state.copyWith(error: '$e');
     }
     _rearm();
@@ -722,12 +784,16 @@ class GpuRentalNotifier extends Notifier<RentalState> {
     int count = 1,
     bool addMore = false,
   }) async {
+    final epoch = _authEpoch;
     final sid = _session;
-    if (sid == null || sid.isEmpty || state.busy) return;
+    if (sid == null || sid.isEmpty || state.busy || _op != _RentalOp.none) {
+      return;
+    }
     // 已经在跑时只有「加开」这一种合法调用:否则重复点会真的多开几台
     // (服务端 start 的语义是加开到 N+count,不是「返回那台已有的」)。
     if (state.active && !addMore) return;
     if (addMore && state.room <= 0) return;
+    _op = _RentalOp.starting;
     state = addMore
         // 加开:在跑那几台的读数一个都不能动 —— 归零的话界面上刚花的钱会
         // 凭空消失一轮,等下一次轮询才回来。
@@ -752,12 +818,14 @@ class GpuRentalNotifier extends Notifier<RentalState> {
         tier: tier,
         count: count,
       );
+      if (!ref.mounted || epoch != _authEpoch) return;
       if (j['ok'] != true) {
         // 服务端明说没下成单(名额满 / 参数不对):那边什么都没建,一分不收。
         // ⚠ 加开失败**不能**把状态判成 failed —— 在跑的那几台还好好的,
         //   整卡切成失败页等于把关机入口也一起藏了。
         final msg =
             j['message'] as String? ?? l10nNow.createInstanceStartFailed;
+        _op = _RentalOp.none;
         state = addMore
             ? state.copyWith(busy: false, error: msg)
             : state.copyWith(
@@ -772,12 +840,15 @@ class GpuRentalNotifier extends Notifier<RentalState> {
       // ⚠ 客户端这边出错(断网 / 超时)**不等于没开成**:服务端很可能已经把
       // 机器建起来了,正在计费。直接标成「开机失败」会让用户以为什么都没发生,
       // 而那台机器在后台一路烧到 4 小时硬上限。所以回去问服务端,以它为准。
+      if (!ref.mounted || epoch != _authEpoch) return;
       thrown = e;
       state = state.copyWith(error: '$e');
     }
     // busy 撑到真状态到手为止:这中间界面显示「启动中」,而不是被那份空视图
-    // 打回「未启动」。refresh 里的 busy 分支正是为这一小段准备的。
+    // 打回「未启动」。refresh 里的 starting 分支正是为这一小段准备的。
     await refresh();
+    if (!ref.mounted || epoch != _authEpoch) return;
+    _op = _RentalOp.none;
     state = state.copyWith(busy: false);
     if (thrown != null && !addMore && !_serverHasRental) {
       // 请求没打出去,而且服务端名下确实一台都没有 —— 这才是真的没开成。
@@ -796,35 +867,63 @@ class GpuRentalNotifier extends Notifier<RentalState> {
   /// 一人多机(上限 4 台,web 那边能加开),app 没有多机界面,所以这里就是
   /// 「全部关掉」—— 界面上的按钮文案必须跟着说清楚,不能让人以为只关了一台。
   Future<Map<String, dynamic>?> stop({String instanceId = ''}) async {
+    final epoch = _authEpoch;
     final sid = _session;
-    if (sid == null || sid.isEmpty || state.busy || !state.active) return null;
+    if (sid == null ||
+        sid.isEmpty ||
+        state.busy ||
+        _op != _RentalOp.none ||
+        !state.active) {
+      return null;
+    }
     // 只停其中一台时**不切整卡状态**:别的机器还在跑,把整张卡切成「关机中」
     // 会让人以为全停了。忙位挡住重复点就够,真状态交给下面那发 refresh。
     final all = instanceId.isEmpty;
+    final prevStatus = state.status;
+    _op = _RentalOp.stopping;
     state = all
         ? state.copyWith(status: RentalStatus.ending, busy: true, error: '')
         : state.copyWith(busy: true, error: '');
     try {
       final j = await _client.rentalStop(sid, instanceId: instanceId);
-      if (all) {
-        state = const RentalState().copyWith(
-          idleChoices: state.idleChoices,
-          idleDefault: state.idleDefault,
-          maxUptimeS: state.maxUptimeS,
-          bootHintS: state.bootHintS,
-          ratePerHour: state.ratePerHour,
-          // 档位清单是「有哪些能开」,与开没开机无关 —— 关机后清掉的话,
-          // 配置卡会退回没有选择器的老样子,直到下一次 status 回来才恢复。
-          tiers: state.tiers,
-          maxCount: state.maxCount,
-        );
-      } else {
-        state = state.copyWith(busy: false);
+      if (!ref.mounted || epoch != _authEpoch) return null;
+      _op = _RentalOp.none;
+      if (j['ok'] == true) {
+        if (all) {
+          state = const RentalState().copyWith(
+            idleChoices: state.idleChoices,
+            idleDefault: state.idleDefault,
+            maxUptimeS: state.maxUptimeS,
+            bootHintS: state.bootHintS,
+            firstImageHintS: state.firstImageHintS,
+            ratePerHour: state.ratePerHour,
+            spec: state.spec,
+            // 档位清单是「有哪些能开」,与开没开机无关 —— 关机后清掉的话,
+            // 配置卡会退回没有选择器的老样子,直到下一次 status 回来才恢复。
+            tiers: state.tiers,
+            maxCount: state.maxCount,
+          );
+        } else {
+          state = state.copyWith(busy: false);
+        }
+        unawaited(refresh());
+        return j;
       }
+      state = state.copyWith(
+        status: all ? prevStatus : state.status,
+        busy: false,
+        error: j['message'] as String? ?? '',
+      );
       unawaited(refresh());
-      return j['ok'] == true ? j : null;
+      return null;
     } catch (e) {
-      state = state.copyWith(busy: false, error: '$e');
+      if (!ref.mounted || epoch != _authEpoch) return null;
+      _op = _RentalOp.none;
+      state = state.copyWith(
+        status: all ? prevStatus : state.status,
+        busy: false,
+        error: '$e',
+      );
       unawaited(refresh());
       return null;
     }
@@ -832,9 +931,11 @@ class GpuRentalNotifier extends Notifier<RentalState> {
 
   /// 改空闲自动关机时长。运行中即时生效;没在跑就只记偏好(下次开机带上)。
   Future<void> setIdle(int seconds) async {
+    final epoch = _authEpoch;
     await ref
         .read(rentalPrefsProvider.notifier)
         .patch((p) => p.copyWith(idleSeconds: seconds));
+    if (!ref.mounted || epoch != _authEpoch) return;
     if (!state.active) {
       state = state.copyWith(idleSeconds: seconds);
       return;
@@ -844,8 +945,10 @@ class GpuRentalNotifier extends Notifier<RentalState> {
     state = state.copyWith(idleSeconds: seconds); // 先落地,失败再由轮询拉回
     try {
       final j = await _client.rentalSetIdle(sid, seconds);
+      if (!ref.mounted || epoch != _authEpoch) return;
       if (j['ok'] == true) state = state.merge(j, _now());
     } catch (_) {
+      if (!ref.mounted || epoch != _authEpoch) return;
       unawaited(refresh());
     }
   }

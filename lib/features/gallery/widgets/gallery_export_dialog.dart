@@ -49,6 +49,107 @@ class _GalleryExportDialog extends ConsumerStatefulWidget {
       _GalleryExportDialogState();
 }
 
+sealed class _ExportPhase {
+  const _ExportPhase();
+
+  bool get isBusy => this is! _ExportIdle;
+
+  bool get showProgress => switch (this) {
+    _ExportPreparing() ||
+    _ExportConfirming() ||
+    _ExportRunning() ||
+    _ExportCommitting() => true,
+    _ExportIdle() || _ExportBrowsing() => false,
+  };
+
+  bool get cancelRequested => switch (this) {
+    _ExportPreparing(:final cancelRequested) ||
+    _ExportRunning(:final cancelRequested) => cancelRequested,
+    _ => false,
+  };
+
+  bool get canStop => switch (this) {
+    _ExportPreparing(:final cancelRequested) ||
+    _ExportRunning(:final cancelRequested) => !cancelRequested,
+    _ => false,
+  };
+
+  int get done => switch (this) {
+    _ExportRunning(:final done) => done,
+    _ => 0,
+  };
+
+  int get total => switch (this) {
+    _ExportRunning(:final total) => total,
+    _ => 0,
+  };
+
+  String get label => switch (this) {
+    _ExportPreparing(:final label) ||
+    _ExportConfirming(:final label) ||
+    _ExportRunning(:final label) ||
+    _ExportCommitting(:final label) => label,
+    _ExportIdle() || _ExportBrowsing() => '',
+  };
+
+  String? get error => switch (this) {
+    _ExportIdle(:final error) => error,
+    _ => null,
+  };
+}
+
+final class _ExportIdle extends _ExportPhase {
+  const _ExportIdle({this.error});
+
+  @override
+  final String? error;
+}
+
+final class _ExportBrowsing extends _ExportPhase {
+  const _ExportBrowsing();
+}
+
+final class _ExportPreparing extends _ExportPhase {
+  const _ExportPreparing(this.label, {this.cancelRequested = false});
+
+  @override
+  final String label;
+  @override
+  final bool cancelRequested;
+}
+
+final class _ExportConfirming extends _ExportPhase {
+  const _ExportConfirming(this.label);
+
+  @override
+  final String label;
+}
+
+final class _ExportRunning extends _ExportPhase {
+  const _ExportRunning({
+    required this.done,
+    required this.total,
+    required this.label,
+    this.cancelRequested = false,
+  });
+
+  @override
+  final int done;
+  @override
+  final int total;
+  @override
+  final String label;
+  @override
+  final bool cancelRequested;
+}
+
+final class _ExportCommitting extends _ExportPhase {
+  const _ExportCommitting(this.label);
+
+  @override
+  final String label;
+}
+
 class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
   late final _directory = TextEditingController(
     text: ref.read(desktopSaveDirectoryProvider) ?? '',
@@ -56,13 +157,7 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
   var _folder = GalleryExportFolder.date;
   var _createFolder = false;
   var _cleanup = GalleryExportCleanup.none;
-  var _busy = false;
-  var _committing = false;
-  var _cancelRequested = false;
-  var _done = 0;
-  var _total = 0;
-  var _phase = '';
-  String? _error;
+  _ExportPhase _phase = const _ExportIdle();
 
   @override
   void dispose() {
@@ -91,7 +186,10 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
       };
 
   Future<void> _browse() async {
+    if (_phase.isBusy) return;
     final l = context.l10n;
+    setState(() => _phase = const _ExportBrowsing());
+    String? nextError;
     try {
       final chosen = await FilePicker.platform.getDirectoryPath(
         dialogTitle: l.galleryExportDirectoryPicker,
@@ -99,13 +197,14 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
         lockParentWindow: true,
       );
       if (chosen != null && mounted) {
-        setState(() {
-          _directory.text = chosen;
-          _error = null;
-        });
+        _directory.text = chosen;
       }
     } catch (error) {
-      if (mounted) setState(() => _error = l.metaFolderError(error.toString()));
+      if (mounted) nextError = l.metaFolderError(error.toString());
+    } finally {
+      if (mounted) {
+        setState(() => _phase = _ExportIdle(error: nextError));
+      }
     }
   }
 
@@ -223,7 +322,9 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
         plan.options.cleanup != GalleryExportCleanup.selected) {
       throw StateError(l.galleryExportFixedScope);
     }
-    if (report.canceled || _cancelRequested) return l.galleryExportStoppedClean;
+    if (report.canceled || _phase.cancelRequested) {
+      return l.galleryExportStoppedClean;
+    }
     final wholeLibrary = plan.options.cleanup != GalleryExportCleanup.selected;
     if (wholeLibrary && report.failedIds.isNotEmpty) {
       return l.galleryExportIncomplete;
@@ -270,31 +371,28 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
   }
 
   Future<void> _submit() async {
-    if (_busy) return;
+    if (_phase.isBusy) return;
     final l = context.l10n;
     final directory = _directory.text.trim();
     if (directory.isEmpty) {
-      setState(() => _error = l.galleryExportChooseDirectory);
+      setState(
+        () => _phase = _ExportIdle(error: l.galleryExportChooseDirectory),
+      );
       return;
     }
     setState(() {
-      _busy = true;
-      _committing = false;
-      _cancelRequested = false;
-      _error = null;
-      _done = 0;
-      _total = 0;
-      _phase = l.galleryExportPreparing;
+      _phase = _ExportPreparing(l.galleryExportPreparing);
     });
     GalleryExportReport? report;
+    String? nextError;
     try {
       if (!await Directory(directory).exists()) {
         throw StateError(l.galleryExportMissingDirectory);
       }
-      if (!mounted || _cancelRequested) return;
+      if (!mounted || _phase.cancelRequested) return;
       final stores = ref.read(appStoresProvider);
       await stores.gallery.idle;
-      if (!mounted || _cancelRequested) return;
+      if (!mounted || _phase.cancelRequested) return;
       final scope = _scopeImages();
       final selectedIds = widget.selected.map((image) => image.id).toSet();
       final selected = scope
@@ -315,9 +413,9 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
         albumName: widget.albumName,
         options: options,
         store: stores.gallery,
-        canceled: () => !mounted || _cancelRequested,
+        canceled: () => !mounted || _phase.cancelRequested,
       );
-      if (!mounted || _cancelRequested) return;
+      if (!mounted || _phase.cancelRequested) return;
       if (_cleanup == GalleryExportCleanup.deleteAlbum &&
           _hasTargetedGeneration(widget.albumId)) {
         throw StateError(
@@ -326,15 +424,19 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
               : l.galleryExportWaitBeforeDelete,
         );
       }
-      if (_cleanup != GalleryExportCleanup.none && !await _confirm(plan)) {
-        return;
+      if (_cleanup != GalleryExportCleanup.none) {
+        setState(() => _phase = _ExportConfirming(l.galleryExportPreparing));
+        if (!await _confirm(plan)) return;
       }
-      if (!mounted || _cancelRequested) return;
+      if (!mounted || _phase.cancelRequested) return;
       final settings = await ref.read(saveSettingsProvider.future);
-      if (!mounted || _cancelRequested) return;
+      if (!mounted || _phase.cancelRequested) return;
       setState(() {
-        _phase = l.galleryExportRunning;
-        _total = plan.items.length;
+        _phase = _ExportRunning(
+          done: 0,
+          total: plan.items.length,
+          label: l.galleryExportRunning,
+        );
       });
       final gallery = ref.read(galleryProvider.notifier);
       await stores.temporaryGallery.checkExportDirectory(directory);
@@ -342,12 +444,16 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
         plan,
         store: stores.gallery,
         settings: settings,
-        canceled: () => !mounted || _cancelRequested,
+        canceled: () => !mounted || _phase.cancelRequested,
         onProgress: (done, total) {
           if (mounted) {
             setState(() {
-              _done = done;
-              _total = total;
+              _phase = _ExportRunning(
+                done: done,
+                total: total,
+                label: l.galleryExportRunning,
+                cancelRequested: _phase.cancelRequested,
+              );
             });
           }
         },
@@ -356,8 +462,7 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
       try {
         if (!mounted) return;
         setState(() {
-          _committing = true;
-          _phase = l.galleryExportFinishing;
+          _phase = _ExportCommitting(l.galleryExportFinishing);
         });
         cleanupMessage = await _applyCleanup(plan, report);
       } finally {
@@ -382,23 +487,37 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
       // A stopped preparation has not written files or changed the gallery.
     } catch (error) {
       if (mounted) {
-        setState(
-          () => _error = report == null
-              ? l.metaExportFailed(error.toString())
-              : l.galleryExportCleanupError(
-                  report.savedIds.length,
-                  error.toString(),
-                ),
-        );
+        nextError = report == null
+            ? l.metaExportFailed(error.toString())
+            : l.galleryExportCleanupError(
+                report.savedIds.length,
+                error.toString(),
+              );
       }
     } finally {
       if (mounted) {
-        setState(() {
-          _busy = false;
-          _committing = false;
-        });
+        setState(() => _phase = _ExportIdle(error: nextError));
       }
     }
+  }
+
+  void _requestCancel() {
+    setState(() {
+      _phase = switch (_phase) {
+        _ExportPreparing(:final label) => _ExportPreparing(
+          label,
+          cancelRequested: true,
+        ),
+        _ExportRunning(:final done, :final total, :final label) =>
+          _ExportRunning(
+            done: done,
+            total: total,
+            label: label,
+            cancelRequested: true,
+          ),
+        final other => other,
+      };
+    });
   }
 
   @override
@@ -406,8 +525,12 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
     final scheme = context.scheme;
     final l = context.l10n;
     final dimensions = MediaQuery.sizeOf(context);
+    final busy = _phase.isBusy;
+    final total = _phase.total;
+    final done = _phase.done;
+    final error = _phase.error;
     return PopScope(
-      canPop: !_busy,
+      canPop: !busy,
       child: Dialog(
         key: const ValueKey('gallery-export-dialog'),
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -443,7 +566,7 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
                               child: TextField(
                                 key: const ValueKey('gallery-export-directory'),
                                 controller: _directory,
-                                enabled: !_busy,
+                                enabled: !busy,
                                 decoration: InputDecoration(
                                   labelText: l.desktopExportFolder,
                                   hintText: l.desktopChooseASaveLocation,
@@ -455,7 +578,7 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
                             const SizedBox(width: 10),
                             FilledButton.tonalIcon(
                               key: const ValueKey('gallery-export-browse'),
-                              onPressed: _busy ? null : _browse,
+                              onPressed: busy ? null : _browse,
                               icon: const Icon(
                                 Icons.folder_open_outlined,
                                 size: 18,
@@ -468,7 +591,7 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
                         CheckboxListTile(
                           key: const ValueKey('gallery-export-create-folder'),
                           value: _createFolder,
-                          onChanged: _busy
+                          onChanged: busy
                               ? null
                               : (value) =>
                                     setState(() => _createFolder = value!),
@@ -498,7 +621,7 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
                                           : l.galleryExportFolderGallery,
                                     ),
                                     selected: _folder == option,
-                                    onSelected: _busy
+                                    onSelected: busy
                                         ? null
                                         : (_) =>
                                               setState(() => _folder = option),
@@ -545,7 +668,7 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
                                     ),
                                     label: Text(label),
                                     selected: _cleanup == mode,
-                                    onSelected: _busy
+                                    onSelected: busy
                                         ? null
                                         : (selected) => setState(
                                             () => _cleanup = selected
@@ -587,21 +710,21 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
                               ),
                             ),
                           ),
-                        if (_busy) ...[
+                        if (_phase.showProgress) ...[
                           const SizedBox(height: 16),
                           LinearProgressIndicator(
-                            value: _total == 0 ? null : _done / _total,
+                            value: total == 0 ? null : done / total,
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            _cancelRequested
+                            _phase.cancelRequested
                                 ? l.galleryExportStopping
-                                : '$_phase${_total == 0 ? '' : ' $_done/$_total'}',
+                                : '${_phase.label}${total == 0 ? '' : ' $done/$total'}',
                           ),
                         ],
-                        if (_error != null) ...[
+                        if (error != null) ...[
                           const SizedBox(height: 12),
-                          Text(_error!, style: TextStyle(color: scheme.error)),
+                          Text(error, style: TextStyle(color: scheme.error)),
                         ],
                       ],
                     ),
@@ -613,17 +736,17 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
                   children: [
                     TextButton(
                       key: const ValueKey('gallery-export-cancel'),
-                      onPressed: _busy
-                          ? _cancelRequested || _committing
-                                ? null
-                                : () => setState(() => _cancelRequested = true)
-                          : () => Navigator.pop(context),
-                      child: Text(_busy ? l.galleryExportStop : l.cancel),
+                      onPressed: _phase.showProgress
+                          ? (_phase.canStop ? _requestCancel : null)
+                          : (busy ? null : () => Navigator.pop(context)),
+                      child: Text(
+                        _phase.showProgress ? l.galleryExportStop : l.cancel,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     FilledButton(
                       key: const ValueKey('gallery-export-submit'),
-                      onPressed: _busy ? null : _submit,
+                      onPressed: busy ? null : _submit,
                       child: Text(
                         l.galleryExportSubmit(widget.selected.length),
                       ),

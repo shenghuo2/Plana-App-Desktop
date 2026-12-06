@@ -9,6 +9,8 @@
 //    立刻退回「未启动」、轮询也跟着停掉,而机器在后台照开照计费;更糟的是这时
 //    busy 和 active 都是 false,再点一次会**真的加开一台**(start 的语义已经
 //    从「返回那台已有的」变成「加开」,上限 4 台)。
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plana_app/core/auth/bot_session_store.dart';
@@ -18,11 +20,18 @@ import 'package:plana_app/features/generate/gpu_rental.dart';
 /// 可编排的假 client:start 默认抛异常([startJson] 给了就改成正常返回),
 /// status 按预设返回(给多份就按调用次序逐个吐,用来演「先 none 后 creating」)。
 class _FakeClient extends BackendClient {
-  _FakeClient({required this.statusJson, this.startJson}) : super('http://test');
+  _FakeClient({
+    required this.statusJson,
+    this.startJson,
+    this.stopThrows = false,
+    this.startCompleter,
+  }) : super('http://test');
 
   /// 每次 rentalStatus 依次取一份,取完之后一直用最后一份。
   final List<Map<String, dynamic>> statusJson;
   final Map<String, dynamic>? startJson;
+  final bool stopThrows;
+  final Completer<Map<String, dynamic>>? startCompleter;
   int statusCalls = 0;
   String? startedTier;
   int startedCount = 0;
@@ -43,6 +52,7 @@ class _FakeClient extends BackendClient {
   }) async {
     startedTier = tier;
     startedCount = count;
+    if (startCompleter != null) return startCompleter!.future;
     final j = startJson;
     if (j == null) throw BackendException('连接后端超时,请检查地址与网络');
     return j;
@@ -54,8 +64,17 @@ class _FakeClient extends BackendClient {
     String instanceId = '',
   }) async {
     stoppedIid = instanceId;
+    if (stopThrows) throw BackendException('关机请求失败');
     return {'ok': true, 'price': 0.3, 'minutes': 6.0};
   }
+}
+
+/// 可切换登录态的会话假实现。
+class _MutableSession extends BotSessionNotifier {
+  @override
+  Future<BotSession?> build() async => const BotSession(sessionId: 's1');
+
+  void signOut() => state = const AsyncData(null);
 }
 
 /// 已登录的会话(租卡端点全要它)。
@@ -226,7 +245,12 @@ void main() {
   test('档位清单跟着 status 下发,存的档位没了就退回默认档', () {
     const s = RentalState(
       tiers: [
-        RentalTier(key: 'a', label: '独享 5090', ratePerHour: 2.7, isDefault: true),
+        RentalTier(
+          key: 'a',
+          label: '独享 5090',
+          ratePerHour: 2.7,
+          isDefault: true,
+        ),
         RentalTier(key: 'b', label: '抢占 4090', ratePerHour: 1.4, spot: true),
       ],
     );
@@ -260,8 +284,7 @@ void main() {
     expect(s.room, 2, reason: '上限 4 台,已有 2 台');
   });
 
-  test('多台的读数:有一台在跑就得走字,费用以 price 为锚点而不是时长×费率',
-      () async {
+  test('多台的读数:有一台在跑就得走字,费用以 price 为锚点而不是时长×费率', () async {
     final client = _FakeClient(
       statusJson: [_none(), _twoMachines()],
       startJson: _startAccepted(),
@@ -278,7 +301,8 @@ void main() {
     expect(
       s.billingRate,
       2.7,
-      reason: '插值只能按**在跑那几台**的费率;把还在开机那台的 1.4 也算进去,'
+      reason:
+          '插值只能按**在跑那几台**的费率;把还在开机那台的 1.4 也算进去,'
           '下一轮轮询就会把金额往回拉,看着像跳票',
     );
 
@@ -350,5 +374,61 @@ void main() {
     await c.read(gpuRentalProvider.notifier).start(600);
     expect(c.read(gpuRentalProvider).status, RentalStatus.none);
     expect(client.statusCalls, 0);
+  });
+
+  test('stop(all: true) 失败不把状态滞留在 ending', () async {
+    final client = _FakeClient(statusJson: [_running()], stopThrows: true);
+    final c = _container(client);
+    await c.read(botSessionProvider.future);
+    await c.read(gpuRentalProvider.notifier).refresh();
+
+    final seen = <({RentalStatus status, bool busy, String error})>[];
+    c.listen<RentalState>(
+      gpuRentalProvider,
+      (_, next) =>
+          seen.add((status: next.status, busy: next.busy, error: next.error)),
+    );
+
+    final receipt = await c.read(gpuRentalProvider.notifier).stop();
+    expect(receipt, isNull);
+    expect(seen.any((e) => e.status == RentalStatus.ending && e.busy), isTrue);
+    expect(
+      seen.any(
+        (e) =>
+            e.status == RentalStatus.ready &&
+            !e.busy &&
+            e.error.contains('关机请求失败'),
+      ),
+      isTrue,
+    );
+    final s = c.read(gpuRentalProvider);
+    expect(s.status, RentalStatus.ready);
+    expect(s.busy, isFalse);
+  });
+
+  test('start 在途退出登录不会在未登录态落成 failed', () async {
+    final startPending = Completer<Map<String, dynamic>>();
+    final client = _FakeClient(
+      statusJson: [_none()],
+      startCompleter: startPending,
+    );
+    final c = ProviderContainer(
+      overrides: [
+        backendClientProvider.overrideWithValue(client),
+        botSessionProvider.overrideWith(_MutableSession.new),
+      ],
+    );
+    addTearDown(c.dispose);
+    await c.read(botSessionProvider.future);
+    await c.read(gpuRentalProvider.notifier).refresh();
+
+    final startFuture = c.read(gpuRentalProvider.notifier).start(600);
+    (c.read(botSessionProvider.notifier) as _MutableSession).signOut();
+    startPending.completeError(BackendException('network closed'));
+    await startFuture;
+
+    final s = c.read(gpuRentalProvider);
+    expect(s.authed, isFalse);
+    expect(s.status, RentalStatus.none);
   });
 }

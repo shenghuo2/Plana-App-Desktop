@@ -104,7 +104,9 @@ class MacOSUpdateService {
 
   void cancelDownload() {
     _cancelled = true;
-    _client?.close();
+    final client = _client;
+    _client = null;
+    client?.close();
   }
 
   Future<DownloadedMacOSUpdate> download(
@@ -187,8 +189,8 @@ class MacOSUpdateService {
       try {
         if (partial != null && await partial.exists()) await partial.delete();
       } finally {
+        if (identical(_client, client)) _client = null;
         client.close();
-        _client = null;
       }
     }
   }
