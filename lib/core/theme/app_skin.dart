@@ -67,24 +67,37 @@ extension AppSkinX on BuildContext {
         )
       : null;
 
-  /// 浮在内容上的药丸(步数浮层、重绘滑杆、对比钮):浮卡样式实底卡片白描
-  /// 发丝边,其余主题半透明底。
-  BoxDecoration floatingPill(double radius) => BoxDecoration(
-    color: skin.float
-        ? scheme.surfaceContainerLow
-        : scheme.surface.withValues(alpha: .85),
-    borderRadius: BorderRadius.circular(radius),
-    border: Border.all(
-      color: skin.edge ?? scheme.outlineVariant.withValues(alpha: .7),
-    ),
-    boxShadow: [
-      BoxShadow(
-        color: Colors.black.withValues(alpha: .14),
-        blurRadius: 12,
-        offset: const Offset(0, 4),
-      ),
-    ],
+  /// Surface color for floating overlays (dialogs, popovers, docks, toast-like chrome).
+  Color get overlayFill => AppElevation.surfaceFill(
+    scheme,
+    Theme.of(this).brightness,
+    float: skin.float,
   );
+
+  /// Subtle hairline border for floating overlays, adding a soft inner highlight in dark mode.
+  Color get overlayBorder => AppElevation.surfaceBorder(
+    scheme,
+    Theme.of(this).brightness,
+    skinEdge: skin.edge,
+  );
+
+  /// 浮在内容上的药丸(步数浮层、重绘滑杆、对比钮):浮卡样式实底卡片白描
+  /// 发丝边,其余主题半透明底;深色模式靠亮度台阶与发丝边层次替代重阴影。
+  BoxDecoration floatingPill(double radius) {
+    final dark = Theme.of(this).brightness == Brightness.dark;
+    return BoxDecoration(
+      color: skin.float
+          ? (dark ? overlayFill : scheme.surfaceContainerLow)
+          : (dark ? overlayFill : scheme.surface).withValues(alpha: .88),
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(
+        color: dark
+            ? overlayBorder
+            : (skin.edge ?? scheme.outlineVariant.withValues(alpha: .72)),
+      ),
+      boxShadow: AppElevation.ambientShadow(this),
+    );
+  }
 
   /// 选中芯片上的图标色:浮卡样式实心主色底上用 onPrimary,其余主题走芯片默认。
   Color? chipIcon(bool selected) =>

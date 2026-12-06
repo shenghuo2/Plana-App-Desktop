@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../theme/app_skin.dart';
 import '../theme/app_theme.dart';
 
 /// A window of edge markers for jumping between sections of a long scrollable.
@@ -390,18 +391,18 @@ class _SectionNavigationState<T> extends State<SectionNavigation<T>> {
                                                     vertical: 3,
                                                   ),
                                               decoration: BoxDecoration(
-                                                color:
-                                                    scheme.surfaceContainerLow,
+                                                color: context.overlayFill,
                                                 borderRadius:
                                                     BorderRadius.circular(9),
-                                                boxShadow: [
-                                                  BoxShadow(
-                                                    color: scheme.shadow
-                                                        .withValues(alpha: .08),
-                                                    blurRadius: 8,
-                                                    offset: const Offset(0, 2),
-                                                  ),
-                                                ],
+                                                border: Border.all(
+                                                  color: context.overlayBorder,
+                                                ),
+                                                boxShadow:
+                                                    AppElevation.ambientShadow(
+                                                      context,
+                                                      blur: 8,
+                                                      y: 2,
+                                                    ),
                                               ),
                                               child: Text(
                                                 '${index + 1} · ${widget.labelOf(entry)}',

@@ -35,10 +35,10 @@ class SettingsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.scheme;
     return Lifted(
-      radius: BorderRadius.circular(16),
+      radius: BorderRadius.circular(AppRadius.lg),
       child: Material(
         color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         clipBehavior: Clip.antiAlias,
         child: Column(
           children: [
@@ -126,9 +126,9 @@ class SettingsRow extends StatelessWidget {
                 textAlign: TextAlign.end,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: context.texts.bodySmall!.copyWith(
-                  color: valueColor ?? scheme.onSurfaceVariant,
-                ),
+                style: context.texts.bodySmall!
+                    .copyWith(color: valueColor ?? scheme.onSurfaceVariant)
+                    .tabularNums,
               ),
             ),
             if (onTap != null || dropdown) ...[

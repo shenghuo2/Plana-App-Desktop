@@ -342,18 +342,13 @@ class _ParamHelpSheet extends StatelessWidget {
           if (tips.isNotEmpty) ...[
             const SizedBox(height: 6),
             Container(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: .09),
-                border: Border(
-                  left: BorderSide(
-                    color: scheme.primary.withValues(alpha: .5),
-                    width: 3,
-                  ),
+                color: scheme.primary.withValues(alpha: .07),
+                border: Border.all(
+                  color: scheme.primary.withValues(alpha: .20),
                 ),
-                borderRadius: const BorderRadius.horizontal(
-                  right: Radius.circular(8),
-                ),
+                borderRadius: BorderRadius.circular(AppRadius.control),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

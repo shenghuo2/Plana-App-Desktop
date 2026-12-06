@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../theme/app_skin.dart';
+import '../theme/app_theme.dart';
+
 class EditableComboField extends StatefulWidget {
   const EditableComboField({
     super.key,
@@ -170,11 +173,16 @@ class _EditableComboFieldState extends State<EditableComboField> {
         child: TextFieldTapRegion(
           child: Material(
             key: widget.menuKey,
-            elevation: 4,
-            color: colors.surfaceContainer,
+            elevation: AppElevation.overlayElevation(
+              context,
+              light: 4,
+              dark: 1,
+            ),
+            shadowColor: AppElevation.shadowColor(context),
+            color: context.overlayFill,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(6),
-              side: BorderSide(color: colors.outlineVariant),
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              side: BorderSide(color: context.overlayBorder),
             ),
             clipBehavior: Clip.antiAlias,
             child: ConstrainedBox(
