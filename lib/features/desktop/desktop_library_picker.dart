@@ -174,7 +174,7 @@ class _DesktopLibraryPickerState extends ConsumerState<_DesktopLibraryPicker> {
                           ? context.scheme.primaryContainer
                           : context.scheme.surface,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(14),
                         side: BorderSide(
                           color: active
                               ? context.scheme.primary
@@ -196,7 +196,7 @@ class _DesktopLibraryPickerState extends ConsumerState<_DesktopLibraryPicker> {
                               ),
                         onTap: () => _choose(entry.id),
                         child: Padding(
-                          padding: const EdgeInsets.all(9),
+                          padding: const EdgeInsets.all(8),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -215,7 +215,10 @@ class _DesktopLibraryPickerState extends ConsumerState<_DesktopLibraryPicker> {
                                         size: 36,
                                         color: context.scheme.primary,
                                       )
-                                    : AlbumCoverImage(albumId: entry.scope),
+                                    : AlbumCoverImage(
+                                        albumId: entry.scope,
+                                        radius: 6,
+                                      ),
                               ),
                               const SizedBox(height: 8),
                               Text(

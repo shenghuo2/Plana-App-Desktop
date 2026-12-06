@@ -31,7 +31,7 @@ class _DesktopParametersState extends ConsumerState<_DesktopParameters> {
       await Scrollable.ensureVisible(
         anchor,
         alignment: .16,
-        duration: const Duration(milliseconds: 260),
+        duration: Motion.of(context, const Duration(milliseconds: 260)),
         curve: Curves.easeOutCubic,
       );
     }
@@ -44,7 +44,7 @@ class _DesktopParametersState extends ConsumerState<_DesktopParameters> {
   Widget _setting(GenerationSettingTarget target, Widget child) =>
       AnimatedContainer(
         key: _anchors[target],
-        duration: const Duration(milliseconds: 180),
+        duration: Motion.of(context, const Duration(milliseconds: 180)),
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           color: _highlight == target
@@ -242,7 +242,6 @@ class _DesktopParametersState extends ConsumerState<_DesktopParameters> {
                           onPressed: () => apply(p.copyWith(seed: '')),
                           icon: const Icon(Icons.casino_outlined, size: 18),
                         ),
-                        border: const OutlineInputBorder(),
                       ),
                       onChanged: (v) => apply(p.copyWith(seed: v)),
                     ),
@@ -256,7 +255,6 @@ class _DesktopParametersState extends ConsumerState<_DesktopParameters> {
                       decoration: InputDecoration(
                         labelText: context.l10n.desktopSampler,
                         isDense: true,
-                        border: const OutlineInputBorder(),
                       ),
                       items: options == null
                           ? [
@@ -303,7 +301,6 @@ class _DesktopParametersState extends ConsumerState<_DesktopParameters> {
                       decoration: InputDecoration(
                         labelText: context.l10n.desktopScheduler,
                         isDense: true,
-                        border: const OutlineInputBorder(),
                       ),
                       items: [
                         for (final s
@@ -346,7 +343,6 @@ class _DesktopParametersState extends ConsumerState<_DesktopParameters> {
                         decoration: InputDecoration(
                           labelText: context.l10n.desktopNoiseSchedule,
                           isDense: true,
-                          border: const OutlineInputBorder(),
                         ),
                         items: [
                           for (final n in noiseSchedules)

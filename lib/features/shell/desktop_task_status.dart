@@ -288,19 +288,22 @@ class _TaskRow extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 18, color: context.scheme.primary),
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 18, color: context.scheme.primary),
+        ),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(title, style: context.texts.bodyMedium),
+              Text(title, style: context.texts.bodyMedium?.tabularNums),
               const SizedBox(height: 3),
               Text(
                 detail,
-                style: context.texts.bodySmall!.copyWith(
-                  color: context.scheme.onSurfaceVariant,
-                ),
+                style: context.texts.bodySmall!
+                    .copyWith(color: context.scheme.onSurfaceVariant)
+                    .tabularNums,
               ),
               if (showProgress) ...[
                 const SizedBox(height: 8),

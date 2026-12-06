@@ -65,6 +65,7 @@ class LibrarySelectionMark extends StatelessWidget {
                   style: Theme.of(context).textTheme.labelMedium!.copyWith(
                     color: scheme.onPrimary,
                     fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),

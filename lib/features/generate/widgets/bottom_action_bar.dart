@@ -326,12 +326,11 @@ class _BottomActionBarState extends ConsumerState<BottomActionBar> {
                 // 导入图片:选相册图 → 解析元数据/用作参考的全屏导入面板
                 Tooltip(
                   message: context.l10n.importImage,
-                  child: AnimatedContainer(
-                    duration: Motion.fast,
+                  child: Container(
                     width: 52,
                     height: 52,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
                       border: Border.all(
                         color: scheme.outline.withValues(alpha: .9),
                         width: 1.5,
@@ -339,7 +338,7 @@ class _BottomActionBarState extends ConsumerState<BottomActionBar> {
                     ),
                     child: Material(
                       color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(15),
+                      borderRadius: BorderRadius.circular(14.5),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         onTap: () => openImportPanel(context),

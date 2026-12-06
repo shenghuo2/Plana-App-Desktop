@@ -171,7 +171,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace>
   }
 
   Widget _tabs({bool compact = false}) => SizedBox(
-    height: 40,
+    height: 44,
     width: double.infinity,
     child: ScrollConfiguration(
       behavior: ScrollConfiguration.of(context).copyWith(
@@ -244,7 +244,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace>
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: SizedBox(
-            height: 40,
+            height: 44,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -275,7 +275,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace>
           right: 10,
           bottom: 0,
           child: AnimatedContainer(
-            duration: Motion.fast,
+            duration: Motion.of(context, Motion.fast),
             height: 2,
             decoration: BoxDecoration(
               color: selected ? context.scheme.primary : Colors.transparent,
@@ -334,7 +334,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace>
     final collapsed = left ? _leftCollapsed : _rightCollapsed;
     return SizedBox(
       width: _collapsedWidth,
-      height: 40,
+      height: 44,
       child: IconButton(
         key: ValueKey(
           'desktop-${left ? 'left' : 'right'}-${collapsed ? 'expand' : 'collapse'}',

@@ -1379,9 +1379,9 @@ class _InspirationPageState extends ConsumerState<InspirationPage>
                             ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: context.texts.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      style: context.texts.labelSmall
+                          ?.copyWith(color: scheme.onSurfaceVariant)
+                          .tabularNums,
                     ),
                   ),
                   _categoryManager(),
@@ -1393,7 +1393,7 @@ class _InspirationPageState extends ConsumerState<InspirationPage>
                   ),
                   IconButton(
                     tooltip: context.l10n.newLabel,
-                    icon: const Icon(Icons.add, size: 19),
+                    icon: const Icon(Icons.add, size: 18),
                     onPressed: () => showTagEditor(
                       context,
                       cat: _cat,

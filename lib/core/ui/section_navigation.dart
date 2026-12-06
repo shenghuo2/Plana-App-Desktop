@@ -388,7 +388,7 @@ class _SectionNavigationState<T> extends State<SectionNavigation<T>> {
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                     horizontal: 10,
-                                                    vertical: 3,
+                                                    vertical: 2,
                                                   ),
                                               decoration: BoxDecoration(
                                                 color: context.overlayFill,

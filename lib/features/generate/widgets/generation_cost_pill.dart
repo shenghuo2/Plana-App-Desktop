@@ -108,6 +108,7 @@ class CostPill extends StatelessWidget {
       height: 1,
       fontWeight: FontWeight.w700,
       color: fg,
+      fontFeatures: const [FontFeature.tabularFigures()],
     );
     // ⚠ 居中靠 Stack / Row 自己做,**不要**给这个 Container 加 alignment、
     // 也不要在里面套 Center:两者都会包出一个 Align,而 Align 在有界约束下

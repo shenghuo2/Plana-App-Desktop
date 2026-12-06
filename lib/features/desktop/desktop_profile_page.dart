@@ -190,7 +190,7 @@ class _DesktopProfilePageState extends ConsumerState<DesktopProfilePage>
                         child: Material(
                           color: scheme.surfaceContainerLow,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
                             side: BorderSide(
                               color: scheme.outlineVariant.withValues(
                                 alpha: .4,
@@ -199,7 +199,7 @@ class _DesktopProfilePageState extends ConsumerState<DesktopProfilePage>
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: ListView(
-                            padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
+                            padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
                             children: [
                               for (final group in [
                                 l.desktopAccountsAndServices,
@@ -238,7 +238,10 @@ class _DesktopProfilePageState extends ConsumerState<DesktopProfilePage>
                                           ),
                                       minLeadingWidth: 20,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: AppRadius.innerBorder(
+                                          AppRadius.lg,
+                                          AppSpacing.sm,
+                                        ),
                                       ),
                                       selected: _selected == section,
                                       selectedTileColor: scheme.primaryContainer

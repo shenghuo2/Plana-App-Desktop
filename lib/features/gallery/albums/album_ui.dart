@@ -257,16 +257,18 @@ class AlbumCoverImage extends ConsumerWidget {
     super.key,
     this.albumId,
     this.fallbackFit = BoxFit.cover,
+    this.radius = 12,
   });
   final String? albumId;
   final BoxFit fallbackFit;
+  final double radius;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (isFixedGallery(albumId)) {
       return Container(
         decoration: BoxDecoration(
           color: context.scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(radius),
         ),
         child: Center(
           child: Icon(
@@ -293,7 +295,7 @@ class AlbumCoverImage extends ConsumerWidget {
       builder: (context, size) {
         if (bytes != null) {
           return ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(radius),
             child: Image.memory(
               bytes,
               width: size.maxWidth,
@@ -307,7 +309,7 @@ class AlbumCoverImage extends ConsumerWidget {
             result: first,
             width: size.maxWidth,
             height: size.maxHeight,
-            radius: 12,
+            radius: radius,
             fit: fallbackFit,
           );
         }

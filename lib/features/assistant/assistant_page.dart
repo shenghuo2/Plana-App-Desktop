@@ -1800,7 +1800,6 @@ class _MessageEditDialogState extends State<_MessageEditDialog> {
                   labelText: isUser
                       ? context.l10n.editAskLabel
                       : context.l10n.editAnswerLabel,
-                  border: const OutlineInputBorder(),
                 ),
               ),
             ],

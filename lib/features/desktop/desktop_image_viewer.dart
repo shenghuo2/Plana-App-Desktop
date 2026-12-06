@@ -298,11 +298,19 @@ class _DesktopImageViewerState extends ConsumerState<_DesktopImageViewer> {
                       Expanded(
                         child: SelectableText(
                           '${context.l10n.seed}  ${result.seed}',
-                          style: const TextStyle(fontSize: 12),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
                       IconButton(
                         tooltip: l10nNow.desktopCopySeed,
+                        constraints: const BoxConstraints.tightFor(
+                          width: AppControlHeight.compact,
+                          height: AppControlHeight.compact,
+                        ),
+                        padding: EdgeInsets.zero,
                         icon: const Icon(Icons.copy_outlined, size: 16),
                         onPressed: () => Clipboard.setData(
                           ClipboardData(text: '${result.seed}'),
@@ -314,6 +322,11 @@ class _DesktopImageViewerState extends ConsumerState<_DesktopImageViewer> {
                         child: IconButton(
                           key: const ValueKey('desktop-image-copy-image'),
                           tooltip: l10nNow.desktopClickToCopyOrDragToAnotherApp,
+                          constraints: const BoxConstraints.tightFor(
+                            width: AppControlHeight.compact,
+                            height: AppControlHeight.compact,
+                          ),
+                          padding: EdgeInsets.zero,
                           icon: const Icon(Icons.content_copy, size: 16),
                           onPressed: () =>
                               copyResultToClipboard(context, ref, result),
@@ -329,6 +342,7 @@ class _DesktopImageViewerState extends ConsumerState<_DesktopImageViewer> {
                     style: TextStyle(
                       color: context.scheme.outline,
                       fontSize: 12,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -351,38 +365,43 @@ class _DesktopImageViewerState extends ConsumerState<_DesktopImageViewer> {
           onInpaintOpened: _inpaintOpened,
         ),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                key: const ValueKey('desktop-image-move'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const ValueKey('desktop-image-move'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
                   ),
+                  onPressed: _transferring
+                      ? null
+                      : () => _transfer(copy: false),
+                  icon: const Icon(Icons.drive_file_move_outline, size: 17),
+                  label: Text(l10nNow.moveTo),
                 ),
-                onPressed: _transferring ? null : () => _transfer(copy: false),
-                icon: const Icon(Icons.drive_file_move_outline, size: 18),
-                label: Text(l10nNow.moveTo),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton.icon(
-                key: const ValueKey('desktop-image-copy'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const ValueKey('desktop-image-copy'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
                   ),
+                  onPressed: _transferring ? null : () => _transfer(copy: true),
+                  icon: const Icon(Icons.copy_outlined, size: 17),
+                  label: Text(l10nNow.desktopCopyTo),
                 ),
-                onPressed: _transferring ? null : () => _transfer(copy: true),
-                icon: const Icon(Icons.copy_outlined, size: 18),
-                label: Text(l10nNow.desktopCopyTo),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );

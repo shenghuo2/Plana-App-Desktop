@@ -54,9 +54,9 @@ class _DesktopPromptCardState extends State<DesktopPromptCard>
       return editor;
     }
     return Material(
-      color: context.scheme.surfaceContainerLowest,
+      color: context.scheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: AppRadius.innerBorder(AppRadius.lg, AppSpacing.sm),
         side: BorderSide(color: context.scheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,

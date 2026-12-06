@@ -436,9 +436,9 @@ class _TotalCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       fmtBytes(report.totalBytes),
-                      style: context.texts.headlineSmall!.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: context.texts.headlineSmall!
+                          .copyWith(fontWeight: FontWeight.w700)
+                          .tabularNums,
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -456,15 +456,15 @@ class _TotalCard extends StatelessWidget {
                         if (report['outputs'] case final outputs?)
                           Text(
                             '自动保存作品 ${fmtBytes(outputs.bytes)}',
-                            style: context.texts.labelSmall!.copyWith(
-                              color: scheme.outline,
-                            ),
+                            style: context.texts.labelSmall!
+                                .copyWith(color: scheme.outline)
+                                .tabularNums,
                           ),
                         Text(
                           '其他 ${fmtBytes(report.otherBytes)}',
-                          style: context.texts.labelSmall!.copyWith(
-                            color: scheme.outline,
-                          ),
+                          style: context.texts.labelSmall!
+                              .copyWith(color: scheme.outline)
+                              .tabularNums,
                         ),
                       ],
                     ),

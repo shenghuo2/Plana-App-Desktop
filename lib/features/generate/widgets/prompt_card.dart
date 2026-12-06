@@ -363,7 +363,7 @@ class _PromptCardState extends ConsumerState<PromptCard> {
                 borderRadius: BorderRadius.circular(2),
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: ratio, end: ratio),
-                  duration: Motion.medium,
+                  duration: Motion.of(context, Motion.medium),
                   builder: (_, v, _) => LinearProgressIndicator(
                     value: v,
                     minHeight: 3,
@@ -952,7 +952,7 @@ class _SectionRowState extends ConsumerState<_SectionRow> {
                 ? scheme.primaryContainer
                 : scheme.surface,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: AppRadius.innerBorder(AppRadius.lg, AppSpacing.sm),
               side: BorderSide(
                 color: selecting && picked
                     ? scheme.primary

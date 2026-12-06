@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gal/gal.dart';
 
+import '../../../core/theme/app_skin.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/param_help.dart';
 import '../../desktop/desktop_canvas_state.dart';
@@ -87,18 +88,8 @@ class GalleryImageLayer extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: scheme.outlineVariant.withValues(alpha: .55),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(
-                      alpha: scheme.brightness == Brightness.dark ? .42 : .10,
-                    ),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
+                border: Border.all(color: context.overlayBorder),
+                boxShadow: AppElevation.ambientShadow(context, blur: 14, y: 4),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(9),
@@ -320,16 +311,10 @@ class ProgressPill extends StatelessWidget {
         right: cancel == null ? _pad : _padR,
       ),
       decoration: BoxDecoration(
-        color: scheme.surface.withValues(alpha: .95),
+        color: context.overlayFill.withValues(alpha: .94),
         borderRadius: BorderRadius.circular(_h / 2),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .7)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .18),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        border: Border.all(color: context.overlayBorder),
+        boxShadow: AppElevation.ambientShadow(context, blur: 12, y: 4),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

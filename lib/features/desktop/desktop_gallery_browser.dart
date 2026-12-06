@@ -303,6 +303,9 @@ class _DesktopGalleryBrowserState extends ConsumerState<DesktopGalleryBrowser>
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
                           isDense: true,
+                          constraints: const BoxConstraints.tightFor(
+                            height: AppControlHeight.regular,
+                          ),
                           prefixIcon: const Icon(Icons.search, size: 18),
                           hintText: context.l10n.desktopSearchGalleries,
                           suffixIcon: _search.text.isEmpty
@@ -405,7 +408,7 @@ class _GalleryTile extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: context.scheme.surface,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       side: BorderSide(
         color: context.scheme.outlineVariant.withValues(alpha: .6),
       ),
@@ -423,6 +426,7 @@ class _GalleryTile extends StatelessWidget {
               child: AlbumCoverImage(
                 albumId: albumId,
                 fallbackFit: BoxFit.contain,
+                radius: AppRadius.inner(14, AppSpacing.sm),
               ),
             ),
             const SizedBox(height: 10),
@@ -456,7 +460,11 @@ class _GalleryTile extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               detail,
-              style: TextStyle(fontSize: 11, color: context.scheme.outline),
+              style: TextStyle(
+                fontSize: 11,
+                color: context.scheme.outline,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
             const SizedBox(height: 4),
           ],

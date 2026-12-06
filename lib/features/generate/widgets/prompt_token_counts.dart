@@ -1,3 +1,4 @@
+import '../../../core/theme/app_theme.dart';
 import '../../../l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
@@ -29,9 +30,9 @@ class PromptTokenCounts extends StatelessWidget {
       child: Text(
         '$count / $limit',
         textAlign: TextAlign.end,
-        style: Theme.of(context).textTheme.labelSmall!.copyWith(
-          color: count > limit ? scheme.error : scheme.outline,
-        ),
+        style: Theme.of(context).textTheme.labelSmall!
+            .copyWith(color: count > limit ? scheme.error : scheme.outline)
+            .tabularNums,
       ),
     );
   }

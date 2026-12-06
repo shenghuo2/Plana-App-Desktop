@@ -279,11 +279,11 @@ class ProposalDetails extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Container(
-              padding: const EdgeInsets.only(left: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                border: Border(
-                  left: BorderSide(color: c.withValues(alpha: .5), width: 2),
-                ),
+                color: c.withValues(alpha: .06),
+                border: Border.all(color: c.withValues(alpha: .16)),
+                borderRadius: BorderRadius.circular(AppRadius.control),
               ),
               child: SelectableText.rich(
                 _marked(

@@ -570,7 +570,6 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
                                 decoration: InputDecoration(
                                   labelText: l.desktopExportFolder,
                                   hintText: l.desktopChooseASaveLocation,
-                                  border: OutlineInputBorder(),
                                   isDense: true,
                                 ),
                               ),
@@ -720,6 +719,9 @@ class _GalleryExportDialogState extends ConsumerState<_GalleryExportDialog> {
                             _phase.cancelRequested
                                 ? l.galleryExportStopping
                                 : '${_phase.label}${total == 0 ? '' : ' $done/$total'}',
+                            style: const TextStyle(
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
                           ),
                         ],
                         if (error != null) ...[
