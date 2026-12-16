@@ -10,8 +10,8 @@ import '../l10n/l10n.dart';
 /// 存储标识独立于显示名,改名不迁移用户配置、图库或加密令牌。
 const kAppName = 'Plana App Desktop';
 const kAppTagline = 'NovelAI 桌面创作端';
-const kAppVersion = '1.2.5-desktop.4';
-const kAppBuild = '78';
+const kAppVersion = '1.2.6-desktop';
+const kAppBuild = '79';
 
 /// 桌面正式版沿用 -windows.N 编号。desktop 构建渠道沿用预发布语义，保持更新测试行为一致。
 bool isPrereleaseVersion(String version) {
