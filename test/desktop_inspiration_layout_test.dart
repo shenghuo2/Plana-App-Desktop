@@ -1259,6 +1259,7 @@ void main() {
   testWidgets('tag sheet can still collect and tag in one write', (
     tester,
   ) async {
+    maskPublic = true;
     await mount(tester);
     await tester.tap(key('inspiration-scope-public'));
     await tester.pumpAndSettle();

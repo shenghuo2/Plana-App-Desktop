@@ -543,6 +543,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Save requests and replies from this conversation.';
 
   @override
+  String get autoDisablePreviousSection => 'Disable the previous AI section';
+
+  @override
+  String get autoDisablePreviousSectionHint =>
+      'When creating a new section, turn off the previous AI-created section without deleting its contents.';
+
+  @override
   String get allowAiNegative => 'Allow AI to edit the negative prompt';
 
   @override
@@ -3234,6 +3241,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transparentBg => 'Transparent Background';
 
   @override
+  String get transparentBgHint =>
+      'Add transparent background to the request without editing your prompt. Manually entered tags still apply when off.';
+
+  @override
   String get yes => 'Yes';
 
   @override
@@ -4439,6 +4450,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get userManual => 'User Manual';
+
+  @override
+  String get windowsChangelog => 'Release notes';
 
   @override
   String get reviewGuide => 'View the Guide Again';
@@ -8404,7 +8418,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopCreationControls => 'Creation settings';
 
   @override
-  String get desktopRightPanelTabs => 'Assistant · Ideas · Codex';
+  String get desktopRightPanelTabs =>
+      'Assistant · Ideas · Codex · Idea Workshop';
+
+  @override
+  String get desktopWorkshop => 'Idea Workshop';
 
   @override
   String get desktopImagesAndHistory => 'Images and history';
@@ -10742,6 +10760,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get savedEndpoints => 'Saved endpoints';
+
+  @override
+  String get endpointBalanceView => 'View balance';
+
+  @override
+  String get endpointBalanceBilling =>
+      'View balance on the provider’s billing page';
+
+  @override
+  String get endpointBalanceRefresh => 'Refresh balance';
+
+  @override
+  String get endpointBalanceUnavailable => 'Unavailable';
+
+  @override
+  String get endpointBalanceKeyRemaining => 'Key left';
+
+  @override
+  String get endpointBalanceKeyUncapped => 'No key cap';
+
+  @override
+  String get endpointBalanceChecked => 'Last updated';
 
   @override
   String get endpointService => 'Provider';

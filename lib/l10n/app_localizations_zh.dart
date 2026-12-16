@@ -502,6 +502,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get saveChatLogHint => '保存当前对话的请求与回复';
 
   @override
+  String get autoDisablePreviousSection => '自动停用上一分区';
+
+  @override
+  String get autoDisablePreviousSectionHint => '使用「新建分区」时，停用上一个由 AI 新建的分区，保留内容';
+
+  @override
   String get allowAiNegative => '允许 AI 修改负面提示词';
 
   @override
@@ -3029,6 +3035,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get transparentBg => '透明背景';
 
   @override
+  String get transparentBgHint =>
+      '生成时自动添加 transparent background，不改动编辑器。关闭后手写的标签仍然生效。';
+
+  @override
   String get yes => '是';
 
   @override
@@ -4114,6 +4124,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get userManual => '使用手册';
+
+  @override
+  String get windowsChangelog => '更新日志';
 
   @override
   String get reviewGuide => '重新查看引导';
@@ -7768,7 +7781,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopCreationControls => '创作参数';
 
   @override
-  String get desktopRightPanelTabs => '助手 · 灵感 · 法典';
+  String get desktopRightPanelTabs => '助手 · 灵感 · 法典 · 灵感工坊';
+
+  @override
+  String get desktopWorkshop => '灵感工坊';
 
   @override
   String get desktopImagesAndHistory => '图片与历史';
@@ -9987,6 +10003,27 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get savedEndpoints => '已保存的接口';
+
+  @override
+  String get endpointBalanceView => '查看余额';
+
+  @override
+  String get endpointBalanceBilling => '在官方账单页查看余额';
+
+  @override
+  String get endpointBalanceRefresh => '刷新余额';
+
+  @override
+  String get endpointBalanceUnavailable => '暂不可用';
+
+  @override
+  String get endpointBalanceKeyRemaining => 'Key 剩余';
+
+  @override
+  String get endpointBalanceKeyUncapped => 'Key 未设限';
+
+  @override
+  String get endpointBalanceChecked => '上次刷新';
 
   @override
   String get endpointService => '服务商';

@@ -328,11 +328,43 @@ class _QuotaMeters extends StatelessWidget {
     final locale = Localizations.localeOf(context).toLanguageTag();
     return LayoutBuilder(
       builder: (context, constraints) {
-        final narrow =
-            constraints.maxWidth <
-            MediaQuery.textScalerOf(context).scale(14) * 15;
+        final scaler = MediaQuery.textScalerOf(context);
         final rows = <TableRow>[];
         final stacked = <Widget>[];
+        double textWidth(String text, TextStyle? style) {
+          if (text.isEmpty) return 0;
+          final painter = TextPainter(
+            text: TextSpan(text: text, style: style),
+            textDirection: Directionality.of(context),
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout();
+          final width = painter.width;
+          painter.dispose();
+          return width;
+        }
+
+        var narrow = constraints.maxWidth < scaler.scale(14) * 15;
+        final items =
+            <
+              ({
+                double remaining,
+                bool expired,
+                String pct,
+                Color color,
+                Text label,
+                Text value,
+                Widget bar,
+                Widget countdown,
+              })
+            >[];
+        final labelStyle = theme.textTheme.labelLarge?.copyWith(
+          fontWeight: FontWeight.w600,
+        );
+        final valueStyle = theme.textTheme.labelLarge?.copyWith(
+          fontWeight: FontWeight.bold,
+        );
+        final countdownStyle = theme.textTheme.bodySmall;
         for (final entry in windows) {
           final remaining = entry.window.remaining;
           final reset = entry.window.resetsAt?.toLocal();
@@ -349,17 +381,23 @@ class _QuotaMeters extends StatelessWidget {
                     ? Colors.amber.shade300
                     : Colors.orange.shade900)
               : theme.colorScheme.primary;
-          final label = Text(
-            entry.name,
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          );
+          final countdownText = expired
+              ? l.planQuotaResetPending
+              : left == null
+              ? ''
+              : l.planQuotaResetsIn(_duration(l, left));
+          final neededWidth =
+              textWidth(entry.name, labelStyle) +
+              textWidth(expired ? '—' : pct, valueStyle) +
+              textWidth(countdownText, countdownStyle) +
+              24 +
+              32;
+          if (neededWidth > constraints.maxWidth) narrow = true;
+          final label = Text(entry.name, style: labelStyle);
           final value = Text(
             expired ? '—' : pct,
             textAlign: TextAlign.end,
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.bold,
+            style: valueStyle?.copyWith(
               color: expired || remaining > 40 ? null : color,
             ),
           );
@@ -374,13 +412,9 @@ class _QuotaMeters extends StatelessWidget {
                   semanticsLabel: l.planQuotaRemaining(entry.name, pct),
                 );
           Widget countdown = Text(
-            expired
-                ? l.planQuotaResetPending
-                : left == null
-                ? ''
-                : l.planQuotaResetsIn(_duration(l, left)),
+            countdownText,
             textAlign: TextAlign.end,
-            style: theme.textTheme.bodySmall,
+            style: countdownStyle,
           );
           if (reset != null) {
             final material = MaterialLocalizations.of(context);
@@ -390,6 +424,18 @@ class _QuotaMeters extends StatelessWidget {
               child: countdown,
             );
           }
+          items.add((
+            remaining: remaining,
+            expired: expired,
+            pct: pct,
+            color: color,
+            label: label,
+            value: value,
+            bar: bar,
+            countdown: countdown,
+          ));
+        }
+        for (final item in items) {
           if (narrow) {
             stacked.add(
               Column(
@@ -397,13 +443,13 @@ class _QuotaMeters extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: label),
-                      value,
+                      Expanded(child: item.label),
+                      item.value,
                     ],
                   ),
                   const SizedBox(height: 4),
-                  bar,
-                  countdown,
+                  item.bar,
+                  item.countdown,
                 ],
               ),
             );
@@ -413,16 +459,16 @@ class _QuotaMeters extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: label,
+                    child: item.label,
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: bar,
+                    child: item.bar,
                   ),
-                  value,
+                  item.value,
                   Padding(
                     padding: const EdgeInsets.only(left: 8),
-                    child: countdown,
+                    child: item.countdown,
                   ),
                 ],
               ),

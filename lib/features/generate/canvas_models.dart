@@ -264,6 +264,7 @@ class CanvasSampling {
     required this.steps,
     required this.cfg,
     required this.varietyPlus,
+    required this.transparentBackground,
     required this.sampler,
     required this.noiseSchedule,
     required this.cfgRescale,
@@ -287,6 +288,7 @@ class CanvasSampling {
     steps: p.steps,
     cfg: p.cfg,
     varietyPlus: p.varietyPlus,
+    transparentBackground: p.transparentBackground,
     sampler: p.sampler,
     noiseSchedule: p.noiseSchedule,
     cfgRescale: p.cfgRescale,
@@ -311,6 +313,7 @@ class CanvasSampling {
   final int steps;
   final double cfg;
   final bool varietyPlus;
+  final bool transparentBackground;
   final String sampler;
   final String noiseSchedule;
   final double cfgRescale;
@@ -334,6 +337,7 @@ class CanvasSampling {
     steps: steps,
     cfg: cfg,
     varietyPlus: varietyPlus,
+    transparentBackground: transparentBackground,
     sampler: sampler,
     noiseSchedule: noiseSchedule,
     cfgRescale: cfgRescale,
@@ -358,6 +362,7 @@ class CanvasSampling {
       steps == o.steps &&
       cfg == o.cfg &&
       varietyPlus == o.varietyPlus &&
+      transparentBackground == o.transparentBackground &&
       sampler == o.sampler &&
       noiseSchedule == o.noiseSchedule &&
       cfgRescale == o.cfgRescale &&

@@ -273,6 +273,7 @@ GenerateState proposalSendState(
   required String Function() newId,
   List<CharacterLibrarySource?> characterSources = const [],
   bool allowEditNegative = false,
+  bool disablePreviousSection = false,
   bool foldLibraryImports = true,
   PromptImportBinding binding = const PromptImportBinding(),
   void Function(PromptImportBinding)? onBinding,
@@ -318,6 +319,7 @@ GenerateState proposalSendState(
     binding: binding,
     clearNegative: r.clearNegative,
     allowEditNegative: allowEditNegative,
+    disablePreviousAiSection: disablePreviousSection,
     onBinding: onBinding,
     decorate: globals.isEmpty
         ? null
@@ -778,6 +780,9 @@ class AssistantNotifier extends Notifier<AssistantState> {
   QueuedAsk? _runningAsk;
 
   bool get _busy => state.running || _preparing;
+
+  /// The current turn can be preparing attachments before the first reply.
+  bool get canChangeConversation => !_busy && state.queue.isEmpty;
 
   int _idSeq = 0;
 
@@ -2395,6 +2400,7 @@ class AssistantNotifier extends Notifier<AssistantState> {
                 .foldLibraryImports,
             binding: _binding(targetId),
             allowEditNegative: settings.allowEditNegative,
+            disablePreviousSection: settings.disablePreviousSection,
             newId: () => 'preview${seq++}',
           );
     final mods =
@@ -2485,6 +2491,7 @@ class AssistantNotifier extends Notifier<AssistantState> {
       characterSources: msg.characterSources,
       foldLibraryImports: ref.read(themeSettingsProvider).foldLibraryImports,
       allowEditNegative: settings.allowEditNegative,
+      disablePreviousSection: settings.disablePreviousSection,
       binding: binding,
       onBinding: (value) => nextBinding = value,
       newId: gen.allocateItemId,

@@ -88,13 +88,15 @@ void main() {
         ),
       );
       expect(snapshot.prompt, 'rain');
-      expect(snapshot.negativePrompt, 'blurry');
+      expect(snapshot.negativePrompt, 'blurry, blurry');
       expect(outputOf(snapshot.promptRaw), snapshot.prompt);
       expect(outputOf(snapshot.negativePromptRaw), snapshot.negativePrompt);
       expect(
-        snapshot.promptFoldLinks,
-        isEmpty,
-        reason: 'the remaining negative fold is owned by the disabled main',
+        snapshot.promptFoldLinks.single,
+        isA<PromptFoldLink>()
+            .having((l) => l.positiveName, 'positiveName', 'style')
+            .having((l) => l.negativeName, 'negativeName', 'style · 2'),
+        reason: 'only the enabled scene section keeps a valid paired link',
       );
     },
   );

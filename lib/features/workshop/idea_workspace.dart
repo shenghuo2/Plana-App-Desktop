@@ -1,0 +1,313 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import '../../core/platform/diagnostic_operation.dart';
+
+const designRuleId = 'plana-character-design';
+
+typedef IdeaRow = Map<String, dynamic>;
+List<IdeaRow> ideaRows(dynamic value) => (value as List).cast<IdeaRow>();
+
+String workshopUserMessage(IdeaRow frame) => jsonEncode(frame['input']);
+
+class IdeaWorkspace {
+  IdeaWorkspace({
+    File? worker,
+    this.dataDirectory,
+    this.completeModel,
+    this.readOcEntries,
+    this.readStyles,
+    this.readModels,
+    this.readWriterPreset,
+    this.native,
+  }) : worker = worker ?? installedWorker;
+
+  static File get installedWorker {
+    final exeDir = File(Platform.resolvedExecutable).parent;
+    if (Platform.isMacOS) {
+      final bundled = File(
+        '${exeDir.parent.path}/Resources/tools/idea/worker.py',
+      );
+      if (bundled.existsSync()) return bundled;
+    }
+    return File('${exeDir.path}/tools/idea/worker.py');
+  }
+
+  static String _pythonExecutable() {
+    if (Platform.isWindows) return 'pythonw.exe';
+    final pathEnv = Platform.environment['PATH'] ?? '';
+    final candidates = <String>[
+      for (final dir in pathEnv.split(':'))
+        if (dir.isNotEmpty) '$dir/python3',
+      if (Platform.isMacOS) ...[
+        '/opt/homebrew/bin/python3',
+        '/usr/local/bin/python3',
+      ],
+      '/usr/bin/python3',
+    ];
+    for (final candidate in candidates) {
+      if (File(candidate).existsSync()) return candidate;
+    }
+    return 'python3';
+  }
+
+  static Map<String, String>? _workerEnvironment() {
+    if (!Platform.isMacOS) return null;
+    final current = Platform.environment['PATH'] ?? '';
+    final entries = <String>[
+      for (final p in current.split(':'))
+        if (p.isNotEmpty) p,
+      for (final extra in const ['/opt/homebrew/bin', '/usr/local/bin'])
+        if (!current.split(':').contains(extra)) extra,
+    ];
+    return {...Platform.environment, 'PATH': entries.join(':')};
+  }
+
+  final File worker;
+  final Directory? dataDirectory;
+  final Future<String?> Function(IdeaRow)? completeModel;
+  final FutureOr<List<IdeaRow>> Function()? readOcEntries;
+  final Future<List<IdeaRow>> Function()? readStyles, readModels;
+  final Future<IdeaRow> Function(String writer)? readWriterPreset;
+  final Future<IdeaRow> Function(IdeaRow)? native;
+  String? importFrom;
+  // A new manual tab must read the state after the previous tab's last edits.
+  Future<bool>? manualSave;
+  final _pending = <int, Completer<dynamic>>{};
+  Process? _process;
+  Future<void>? _starting;
+  int _nextId = 0;
+  DiagnosticOperation? _activeTask;
+  bool _stopping = false;
+
+  // A worker acknowledgement only starts a star task. Finish its operation
+  // when the worker reports a terminal phase, without logging poll traffic.
+  void _finishTask(DiagnosticOutcome outcome) {
+    _activeTask?.end(outcome);
+    _activeTask = null;
+    _stopping = false;
+  }
+
+  Future<void> connect() {
+    if (_process != null) return Future.value();
+    return _starting ??= _launch().whenComplete(() => _starting = null);
+  }
+
+  Future<void> _launch() async {
+    final op = DiagnosticOperation(DiagnosticKind.workshopStart)
+      ..start(DiagnosticPhase.prepare);
+    try {
+      await _start();
+      op.end(DiagnosticOutcome.ok);
+    } catch (error) {
+      op.fail(error);
+      rethrow;
+    }
+  }
+
+  Future<void> _start() async {
+    final process = await Process.start(
+      _pythonExecutable(),
+      [
+        '-B',
+        '-X',
+        'utf8',
+        '-u',
+        worker.path,
+        if (dataDirectory != null) ...['--data-dir', dataDirectory!.path],
+      ],
+      workingDirectory: worker.parent.path,
+      environment: _workerEnvironment(),
+    );
+    _process = process;
+    process.stdin.encoding = utf8;
+    final errors = StringBuffer();
+    process.stderr.transform(utf8.decoder).listen(errors.write);
+    process.stdin.done.ignore();
+    void disconnected(Object reason) {
+      if (!identical(_process, process)) return;
+      _process = null;
+      _finishTask(DiagnosticOutcome.interrupted);
+      for (final response in _pending.values) {
+        response.completeError(reason);
+      }
+      _pending.clear();
+    }
+
+    process.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen(
+          (line) {
+            final reply = jsonDecode(line) as IdeaRow;
+            if (reply.containsKey('modelRequest')) {
+              unawaited(_answerModel(process, reply));
+              return;
+            }
+            final response = _pending.remove(reply['id'])!;
+            if (reply.containsKey('error')) {
+              response.completeError(StateError(reply['error'] as String));
+            } else {
+              response.complete(reply['value']);
+            }
+          },
+          onError: disconnected,
+          onDone: () {
+            final message = errors.toString().trim().split('\n').last;
+            disconnected(
+              StateError(message.isEmpty ? '本地 Idea 工作进程已退出。' : message),
+            );
+          },
+        );
+  }
+
+  Future<void> _answerModel(Process process, IdeaRow frame) async {
+    final result = <String, dynamic>{'modelResponse': frame['modelRequest']};
+    final operation = DiagnosticOperation(
+      frame['native'] is IdeaRow
+          ? DiagnosticKind.workshopCanvas
+          : frame['stage'] == 'writer'
+          ? DiagnosticKind.workshopWriter
+          : DiagnosticKind.workshopPlanner,
+    )..start(DiagnosticPhase.request);
+    try {
+      if (frame['native'] case final IdeaRow op) {
+        result['text'] = jsonEncode(await native!(op));
+      } else {
+        final complete = completeModel;
+        if (complete == null) throw StateError('未连接启动器聊天模型。');
+        result['text'] = await complete(frame);
+        if (frame['usage'] case final Map usage) result['usage'] = usage;
+      }
+      operation.end(
+        result['text'] == null ? DiagnosticOutcome.empty : DiagnosticOutcome.ok,
+      );
+    } catch (error) {
+      operation.fail(error);
+      result['error'] = error.toString();
+    }
+    if (identical(_process, process)) process.stdin.writeln(jsonEncode(result));
+  }
+
+  Future<dynamic> request(
+    String path, {
+    IdeaRow? body,
+    Map<String, String>? query,
+  }) async {
+    // Only log a fixed action name. Paths may contain card IDs, and the
+    // payloads include prompts, source directories and private OC entries.
+    final kind = switch (path) {
+      'constellation/plan' => DiagnosticKind.workshopPlan,
+      'constellation/explore' => DiagnosticKind.workshopExplore,
+      'constellation/preview-writer' => DiagnosticKind.workshopPreview,
+      'constellation/write' => DiagnosticKind.workshopWrite,
+      'constellation/draw' => DiagnosticKind.workshopDraw,
+      'constellation/edit' ||
+      'constellation/switch' ||
+      'constellation/set-style' ||
+      'constellation/set-ratio' ||
+      'constellation/options' => DiagnosticKind.workshopEdit,
+      'manual/deal' ||
+      'manual/reroll' ||
+      'manual/pin' ||
+      'manual/related' ||
+      'manual/spread' ||
+      'manual/preview' => DiagnosticKind.workshopManual,
+      'ideas/builtin' || 'ideas/export' => DiagnosticKind.workshopLibrary,
+      _
+          when path.startsWith('ideas/') &&
+              (body != null || importFrom != null) =>
+        DiagnosticKind.workshopLibrary,
+      _ => null,
+    };
+    final op = kind == null
+        ? null
+        : (DiagnosticOperation(kind)..start(DiagnosticPhase.request));
+    try {
+      final result = await _request(path, body: body, query: query);
+      final phase = result is IdeaRow ? result['phase'] : null;
+      if (path == 'constellation/stop-plan' &&
+          result is IdeaRow &&
+          result['stopping'] == true) {
+        _stopping = true;
+      }
+      if (path == 'constellation/state' || path == 'constellation/stop-plan') {
+        if (phase != 'planning' && phase != 'drawing') {
+          _finishTask(switch (phase) {
+            'error' => DiagnosticOutcome.remoteError,
+            'empty' => DiagnosticOutcome.empty,
+            _ => _stopping ? DiagnosticOutcome.cancelled : DiagnosticOutcome.ok,
+          });
+        }
+      } else if (op != null && (phase == 'planning' || phase == 'drawing')) {
+        _finishTask(DiagnosticOutcome.interrupted);
+        _activeTask = op;
+      } else {
+        op?.end(DiagnosticOutcome.ok);
+      }
+      return result;
+    } catch (error) {
+      (op ?? DiagnosticOperation(DiagnosticKind.workshopWorker)).fail(error);
+      rethrow;
+    }
+  }
+
+  Future<dynamic> _request(
+    String path, {
+    IdeaRow? body,
+    Map<String, String>? query,
+  }) async {
+    if (path == 'constellation/styles' && readStyles != null) {
+      return await readStyles!();
+    }
+    if (path == 'workshop/models') return await readModels!();
+    await connect();
+    final process = _process;
+    if (process == null) throw StateError('本地 Idea 工作进程未能启动。');
+    final id = ++_nextId;
+    final usesRoster = switch (path) {
+      'ideas/ocs' || 'constellation/explore' => true,
+      'manual/deal' || 'manual/reroll' => body?['useOC'] != false,
+      'manual/pin' => body?['target'] == 'new' && body?['useOC'] != false,
+      'constellation/plan' =>
+        body?['noCast'] != true && body?['preset'] != designRuleId,
+      _ => false,
+    };
+    final writes =
+        path == 'constellation/draw' || path == 'constellation/write';
+    final needsWriter = writes || path == 'constellation/preview-writer';
+    final line = jsonEncode({
+      'id': id,
+      'path': path,
+      'body': ?(needsWriter
+          ? {
+              ...?body,
+              'writerPreset': await readWriterPreset!(
+                body?['writer'] as String? ?? '',
+              ),
+            }
+          : body),
+      'query': ?query,
+      if (usesRoster && readOcEntries != null)
+        'ocEntries': await readOcEntries!(),
+      if (writes) 'styles': await readStyles!(),
+      if (importFrom != null) 'importFrom': importFrom,
+    });
+    final reply = Completer<dynamic>();
+    _pending[id] = reply;
+    process.stdin.writeln(line);
+    return reply.future;
+  }
+
+  Future<Uint8List> image(String id) async =>
+      base64Decode(await request('constellation/image/$id') as String);
+
+  Future<void> close() async {
+    final process = _process;
+    if (process == null) return;
+    await process.stdin.close();
+    await process.exitCode;
+  }
+}

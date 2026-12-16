@@ -389,6 +389,7 @@ class WorkspaceStore {
     'steps',
     'cfg',
     'varietyPlus',
+    'transparentBackground',
     'sampler',
     'noiseSchedule',
     'cfgRescale',

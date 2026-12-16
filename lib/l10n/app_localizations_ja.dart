@@ -514,6 +514,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get saveChatLogHint => '現在の会話のリクエストと返信を保存します。';
 
   @override
+  String get autoDisablePreviousSection => '前の AI セクションを自動で無効化';
+
+  @override
+  String get autoDisablePreviousSectionHint =>
+      'セクションの新規作成時に、前回 AI が作成したセクションの内容を残して無効にします。';
+
+  @override
   String get allowAiNegative => 'AI が負のプロンプトを編集できるようにする';
 
   @override
@@ -3062,6 +3069,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get transparentBg => '透明背景';
 
   @override
+  String get transparentBgHint =>
+      '生成時に transparent background を自動で追加します。エディターの内容は変更せず、オフでも手入力のタグは有効です。';
+
+  @override
   String get yes => 'はい';
 
   @override
@@ -4149,6 +4160,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get userManual => 'ユーザーマニュアル';
+
+  @override
+  String get windowsChangelog => '更新履歴';
 
   @override
   String get reviewGuide => 'ガイドをもう一度見る';
@@ -7825,7 +7839,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopCreationControls => '生成パラメーター';
 
   @override
-  String get desktopRightPanelTabs => 'アシスタント・インスピレーション・コーデックス';
+  String get desktopRightPanelTabs => 'アシスタント・インスピレーション・コーデックス・アイデア工房';
+
+  @override
+  String get desktopWorkshop => 'アイデア工房';
 
   @override
   String get desktopImagesAndHistory => '画像と履歴';
@@ -10088,6 +10105,27 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get savedEndpoints => '保存した接続先';
+
+  @override
+  String get endpointBalanceView => '残高を見る';
+
+  @override
+  String get endpointBalanceBilling => '公式の請求ページで残高を確認';
+
+  @override
+  String get endpointBalanceRefresh => '残高を更新';
+
+  @override
+  String get endpointBalanceUnavailable => '取得できません';
+
+  @override
+  String get endpointBalanceKeyRemaining => 'キー残枠';
+
+  @override
+  String get endpointBalanceKeyUncapped => 'キー上限なし';
+
+  @override
+  String get endpointBalanceChecked => '最終更新';
 
   @override
   String get endpointService => 'プロバイダー';

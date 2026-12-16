@@ -1072,6 +1072,18 @@ abstract class AppLocalizations {
   /// **'保存当前对话的请求与回复'**
   String get saveChatLogHint;
 
+  /// No description provided for @autoDisablePreviousSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动停用上一分区'**
+  String get autoDisablePreviousSection;
+
+  /// No description provided for @autoDisablePreviousSectionHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用「新建分区」时，停用上一个由 AI 新建的分区，保留内容'**
+  String get autoDisablePreviousSectionHint;
+
   /// No description provided for @allowAiNegative.
   ///
   /// In zh, this message translates to:
@@ -5494,6 +5506,12 @@ abstract class AppLocalizations {
   /// **'透明背景'**
   String get transparentBg;
 
+  /// No description provided for @transparentBgHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成时自动添加 transparent background，不改动编辑器。关闭后手写的标签仍然生效。'**
+  String get transparentBgHint;
+
   /// No description provided for @yes.
   ///
   /// In zh, this message translates to:
@@ -7455,6 +7473,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'使用手册'**
   String get userManual;
+
+  /// No description provided for @windowsChangelog.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新日志'**
+  String get windowsChangelog;
 
   /// No description provided for @reviewGuide.
   ///
@@ -13855,8 +13879,14 @@ abstract class AppLocalizations {
   /// No description provided for @desktopRightPanelTabs.
   ///
   /// In zh, this message translates to:
-  /// **'助手 · 灵感 · 法典'**
+  /// **'助手 · 灵感 · 法典 · 灵感工坊'**
   String get desktopRightPanelTabs;
+
+  /// No description provided for @desktopWorkshop.
+  ///
+  /// In zh, this message translates to:
+  /// **'灵感工坊'**
+  String get desktopWorkshop;
 
   /// No description provided for @desktopImagesAndHistory.
   ///
@@ -18009,6 +18039,48 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已保存的接口'**
   String get savedEndpoints;
+
+  /// No description provided for @endpointBalanceView.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看余额'**
+  String get endpointBalanceView;
+
+  /// No description provided for @endpointBalanceBilling.
+  ///
+  /// In zh, this message translates to:
+  /// **'在官方账单页查看余额'**
+  String get endpointBalanceBilling;
+
+  /// No description provided for @endpointBalanceRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新余额'**
+  String get endpointBalanceRefresh;
+
+  /// No description provided for @endpointBalanceUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂不可用'**
+  String get endpointBalanceUnavailable;
+
+  /// No description provided for @endpointBalanceKeyRemaining.
+  ///
+  /// In zh, this message translates to:
+  /// **'Key 剩余'**
+  String get endpointBalanceKeyRemaining;
+
+  /// No description provided for @endpointBalanceKeyUncapped.
+  ///
+  /// In zh, this message translates to:
+  /// **'Key 未设限'**
+  String get endpointBalanceKeyUncapped;
+
+  /// No description provided for @endpointBalanceChecked.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次刷新'**
+  String get endpointBalanceChecked;
 
   /// No description provided for @endpointService.
   ///

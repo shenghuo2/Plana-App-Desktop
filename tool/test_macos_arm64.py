@@ -126,6 +126,21 @@ class Arm64PackagingTest(unittest.TestCase):
         signing = next(i for i, call in enumerate(calls) if call[0] == "codesign" and "--force" in call)
         self.assertTrue(all(calls.index(call) < signing for call in thin_calls))
 
+    def test_bundles_workshop_runtime_into_app_resources_before_signing(self):
+        self.binary("Contents/MacOS/Plana App.macho", ["arm64"])
+        workshop = self.root / "windows/workshop"
+        workshop.mkdir(parents=True)
+        for name in ["worker.py", "idea-engine.js", "manual_engine.cjs"]:
+            (workshop / name).write_text(f"fixture {name}")
+        (workshop / "materials.zip").write_bytes(b"PK\x05\x06fixture")
+        result = self.run_script("build_macos_arm64.sh")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        dest = self.app / "Contents/Resources/tools/idea"
+        for name in ["worker.py", "idea-engine.js", "manual_engine.cjs", "materials.zip"]:
+            self.assertTrue((dest / name).exists(), name)
+        self.assertEqual((dest / "worker.py").read_text(), "fixture worker.py")
+        self.assertTrue((self.root / "signed").exists())
+
     def test_intel_only_dependency_fails_before_signing(self):
         self.binary("Contents/Frameworks/Plugin.macho", ["x86_64"])
         result = self.run_script("build_macos_arm64.sh")
