@@ -6,6 +6,24 @@ import 'package:flutter/services.dart';
 import '../theme/app_skin.dart';
 import '../theme/app_theme.dart';
 
+/// Opens a context menu at the pointer, including inside a nested navigator.
+Future<T?> showDesktopPointerMenu<T>(
+  BuildContext context,
+  Offset globalPosition, {
+  required List<PopupMenuEntry<T>> items,
+}) {
+  final overlay =
+      Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+  return showMenu<T>(
+    context: context,
+    position: RelativeRect.fromSize(
+      overlay.globalToLocal(globalPosition) & Size.zero,
+      overlay.size,
+    ),
+    items: items,
+  );
+}
+
 /// A compact desktop panel anchored to the control that opened it.
 /// Use the navigator's actual bounds: embedded panels override MediaQuery.size.
 Future<T?> showDesktopPopover<T>(

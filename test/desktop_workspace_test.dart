@@ -92,6 +92,7 @@ class _ShortcutGeneration extends GenerationNotifier {
     GenerateState? using,
     bool stay = false,
     void Function(String jobId)? onJob,
+    void Function(List<String> resultIds)? onResults,
     CanvasOrigin? origin,
   }) async {
     calls++;

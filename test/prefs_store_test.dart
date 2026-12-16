@@ -122,6 +122,10 @@ void main() {
       legacyDelete: (_) async {},
     );
     expect(await prefs.read(key: 'theme_settings'), isNull);
+    expect(prefs.loadFailed, isTrue);
+    await prefs.write(key: 'theme_settings', value: '{}');
+    await expectLater(prefs.idle, throwsFormatException);
+    expect(File('${root.path}/settings.json').readAsStringSync(), '{oops');
   });
 
   test('凭据不在迁移名单里(防止有人手滑加进去);接入方式不是凭据,要迁', () {
