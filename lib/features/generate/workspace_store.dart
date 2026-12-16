@@ -71,7 +71,11 @@ class WorkspaceStore {
         : DiagnosticPhase.backup;
     try {
       if (!await source.exists()) {
-        if (!primary) diagnostic.end(DiagnosticOutcome.startedEmpty);
+        if (primary && await _migrationBackup.exists()) {
+          await _loadFrom(_migrationBackup, diagnostic);
+        } else {
+          diagnostic.end(DiagnosticOutcome.startedEmpty);
+        }
         return;
       }
       final j = jsonDecode(await source.readAsString());
@@ -385,6 +389,7 @@ class WorkspaceStore {
     'steps',
     'cfg',
     'varietyPlus',
+    'transparentBackground',
     'sampler',
     'noiseSchedule',
     'cfgRescale',

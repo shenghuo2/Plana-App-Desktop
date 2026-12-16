@@ -1,4 +1,5 @@
 import '../assistant_settings.dart' show ThinkLevel;
+import '../domain/agent_event.dart' show AgentFailure;
 import 'http_provider.dart';
 import 'llm_provider.dart';
 
@@ -16,7 +17,7 @@ class AnthropicProvider extends HttpLlmProvider {
   Map<String, dynamic> requestBody(LlmRequest r, {required bool stream}) => {
     'model': endpoint.model,
     // 必填,没有「不限」;开了思考还得大于思考预算(预算是从它里面切出去的)
-    'max_tokens': 4096 + _budget(r.think),
+    'max_tokens': r.maxOutputTokens ?? 4096 + _budget(r.think),
     'system': r.system,
     'messages': [
       for (final m in r.messages)
@@ -39,7 +40,7 @@ class AnthropicProvider extends HttpLlmProvider {
         },
     ],
     if (stream) 'stream': true,
-    ...thinkFields(r.think),
+    ...thinkFields(r.think, maxOutputTokens: r.maxOutputTokens),
   };
 
   /// 思考预算(token)。0 = 不开;下限是它自己规定的 1024。
@@ -53,9 +54,11 @@ class AnthropicProvider extends HttpLlmProvider {
 
   /// 「关」就是不带 thinking 字段。
   @override
-  Map<String, dynamic> thinkFields(ThinkLevel level) {
-    final budget = _budget(level);
-    if (budget == 0) return const {};
+  Map<String, dynamic> thinkFields(ThinkLevel level, {int? maxOutputTokens}) {
+    // 限制总输出时至少给正文留一半。
+    var budget = _budget(level);
+    if (maxOutputTokens != null) budget = budget.clamp(0, maxOutputTokens ~/ 2);
+    if (budget < 1024) return const {};
     return {
       'thinking': {'type': 'enabled', 'budget_tokens': budget},
     };
@@ -84,16 +87,39 @@ class AnthropicProvider extends HttpLlmProvider {
     };
   }
 
-  /// `content[]` 里只取 type=text 那几段。
+  @override
+  AgentFailure? checkStreamIssue(Object? frame) {
+    if (frame is! Map) return null;
+    final d = frame['delta'];
+    if (d is! Map) return null;
+    return _stopIssue(d['stop_reason']);
+  }
+
+  @override
+  AgentFailure? checkResponseIssue(Object? body) {
+    if (body is! Map) return null;
+    return _stopIssue(body['stop_reason']);
+  }
+
+  static AgentFailure? _stopIssue(Object? reason) => switch (reason) {
+    'refusal' => AgentFailure('stop_reason: refusal'),
+    'max_tokens' => AgentFailure('stop_reason: max_tokens'),
+    _ => null,
+  };
+
+  /// `content[]` 里只取 type=text 且非纯空白的那几段。
   @override
   String parseResponse(Object? body) {
     if (body is! Map) return '';
     final content = body['content'];
     if (content is! List) return '';
-    return [
-      for (final p in content)
-        if (p is Map && p['type'] == 'text') p['text']?.toString() ?? '',
-    ].join();
+    final out = <String>[];
+    for (final p in content) {
+      if (p is! Map || p['type'] != 'text') continue;
+      final t = p['text']?.toString() ?? '';
+      if (t.trim().isNotEmpty) out.add(t);
+    }
+    return out.join();
   }
 
   /// `{"data":[{"id":"claude-sonnet-4-6"}]}`

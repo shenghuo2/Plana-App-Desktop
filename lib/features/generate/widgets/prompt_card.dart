@@ -363,7 +363,7 @@ class _PromptCardState extends ConsumerState<PromptCard> {
                 borderRadius: BorderRadius.circular(2),
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: ratio, end: ratio),
-                  duration: Motion.medium,
+                  duration: Motion.of(context, Motion.medium),
                   builder: (_, v, _) => LinearProgressIndicator(
                     value: v,
                     minHeight: 3,
@@ -709,7 +709,7 @@ class _PromptCardState extends ConsumerState<PromptCard> {
     }
   }
 
-  /// 勾了几格:每格直接存成一条(见 saveSectionsToLibrary),存完退出多选。
+  /// 勾了几格:按画布顺序合并正负向，在灵感新建页确认。
   Future<void> _savePickedAll(
     BuildContext context,
     List<PromptSection> rows,
@@ -721,18 +721,9 @@ class _PromptCardState extends ConsumerState<PromptCard> {
       current.sections,
       current.prompt,
     ).where((s) => ids.contains(s.id)).toList();
-    final r = await saveSectionsToLibrary(ref, sources);
-    if (!mounted || !context.mounted) return;
-    _exitSelect();
-    hintSnack(
-      context,
-      r.saved == 0
-          ? context.l10n.inspirationAllExist
-          : r.skipped > 0
-          ? context.l10n.inspirationSavedSkipped(r.saved, r.skipped)
-          : context.l10n.inspirationSaved(r.saved),
-      icon: Icons.check_circle_outline,
-    );
+    if (await saveSectionsToLibrary(context, ref, sources) && mounted) {
+      _exitSelect();
+    }
   }
 
   void _openEditor(BuildContext context, {required bool positive}) {
@@ -952,7 +943,7 @@ class _SectionRowState extends ConsumerState<_SectionRow> {
                 ? scheme.primaryContainer
                 : scheme.surface,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: AppRadius.innerBorder(AppRadius.lg, AppSpacing.sm),
               side: BorderSide(
                 color: selecting && picked
                     ? scheme.primary
@@ -1224,19 +1215,20 @@ class _SectionRowState extends ConsumerState<_SectionRow> {
   Future<void> _rename(BuildContext context, GenerateNotifier notifier) async {
     final l = context.l10n;
     final shown = promptSectionName(l, section);
-    final ctrl = TextEditingController(text: shown);
+    var draft = shown;
     final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l.rename),
-        content: TextField(
-          controller: ctrl,
+        content: TextFormField(
+          initialValue: draft,
+          onChanged: (value) => draft = value,
           autofocus: true,
           decoration: InputDecoration(
             isDense: true,
             hintText: sectionDisplayName(l, fallbackName),
           ),
-          onSubmitted: (v) => Navigator.pop(context, v),
+          onFieldSubmitted: (v) => Navigator.pop(context, v),
         ),
         actions: [
           TextButton(
@@ -1244,7 +1236,7 @@ class _SectionRowState extends ConsumerState<_SectionRow> {
             child: Text(l.cancel),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, ctrl.text),
+            onPressed: () => Navigator.pop(context, draft),
             child: Text(l.save),
           ),
         ],

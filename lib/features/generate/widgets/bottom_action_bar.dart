@@ -266,8 +266,10 @@ class _BottomActionBarState extends ConsumerState<BottomActionBar> {
                   stopIcon: loop.active && !loop.stopping
                       ? Icons.stop_rounded
                       : Icons.close_rounded,
-                  onStop: loop.active && !loop.stopping
-                      ? () => ref.read(loopStatusProvider.notifier).stop()
+                  onStop: loop.active
+                      ? (loop.stopping
+                            ? ref.read(loopStatusProvider.notifier).forceCancel
+                            : ref.read(loopStatusProvider.notifier).stop)
                       : () => ref.read(generationProvider.notifier).cancel(),
                 ),
                 loopActive: loop.active,
@@ -326,12 +328,11 @@ class _BottomActionBarState extends ConsumerState<BottomActionBar> {
                 // 导入图片:选相册图 → 解析元数据/用作参考的全屏导入面板
                 Tooltip(
                   message: context.l10n.importImage,
-                  child: AnimatedContainer(
-                    duration: Motion.fast,
+                  child: Container(
                     width: 52,
                     height: 52,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
                       border: Border.all(
                         color: scheme.outline.withValues(alpha: .9),
                         width: 1.5,
@@ -339,7 +340,7 @@ class _BottomActionBarState extends ConsumerState<BottomActionBar> {
                     ),
                     child: Material(
                       color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(15),
+                      borderRadius: BorderRadius.circular(14.5),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         onTap: () => openImportPanel(context),
@@ -412,8 +413,12 @@ class _BottomActionBarState extends ConsumerState<BottomActionBar> {
                     // 循环:第一次点=软停(本张跑完后停),**再点一次=强制取消**。
                     // 软停后绝不能变成 null —— 那会在当前张卡住时(断网最常见)
                     // 关掉唯一的退路,只能干等超时。实测反馈。
-                    onStop: loop.active && !loop.stopping
-                        ? () => ref.read(loopStatusProvider.notifier).stop()
+                    onStop: loop.active
+                        ? (loop.stopping
+                              ? ref
+                                    .read(loopStatusProvider.notifier)
+                                    .forceCancel
+                              : ref.read(loopStatusProvider.notifier).stop)
                         : () => ref.read(generationProvider.notifier).cancel(),
                   ),
                 ),

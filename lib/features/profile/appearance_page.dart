@@ -280,6 +280,17 @@ class AppearancePage extends ConsumerWidget {
               ),
               if (desktop)
                 _SwitchRow(
+                  key: const ValueKey('appearance-compact-size-presets'),
+                  icon: Icons.view_column_outlined,
+                  title: context.l10n.compactSizePresets,
+                  subtitle: context.l10n.compactSizePresetsHint,
+                  value: ts.compactSizePresets,
+                  onChanged: (v) => notifier.patch(
+                    (settings) => settings.copyWith(compactSizePresets: v),
+                  ),
+                ),
+              if (desktop)
+                _SwitchRow(
                   key: const ValueKey('appearance-quick-inspiration'),
                   icon: Icons.grid_view,
                   title: context.l10n.quickInspirationButton,
@@ -712,6 +723,7 @@ class _AppearanceRow extends StatelessWidget {
     required this.control,
     this.subtitle,
     this.controlBelow = false,
+    this.trailingPadding = 8,
   });
 
   final IconData icon;
@@ -719,6 +731,7 @@ class _AppearanceRow extends StatelessWidget {
   final String? subtitle;
   final Widget control;
   final bool controlBelow;
+  final double trailingPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -743,7 +756,7 @@ class _AppearanceRow extends StatelessWidget {
       ],
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+      padding: EdgeInsets.fromLTRB(16, 8, trailingPadding, 8),
       child: controlBelow
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -807,6 +820,7 @@ class _GalleryOptionRow<T extends Object> extends StatelessWidget {
             title: title,
             subtitle: subtitle,
             controlBelow: below,
+            trailingPadding: 16,
             control: below
                 ? Align(
                     alignment: AlignmentDirectional.centerEnd,
@@ -816,7 +830,7 @@ class _GalleryOptionRow<T extends Object> extends StatelessWidget {
           ),
           if (detail != null)
             Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(48, 0, 8, 10),
+              padding: const EdgeInsetsDirectional.fromSTEB(48, 0, 16, 10),
               child: detail,
             ),
         ],
@@ -879,14 +893,21 @@ class _GalleryCountEditorState extends State<_GalleryCountEditor> {
   @override
   Widget build(BuildContext context) {
     final scheme = context.scheme;
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(10),
+    final outerShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .5)),
+    );
+    final innerShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.sm),
       side: BorderSide(color: scheme.outlineVariant),
     );
     final style = OutlinedButton.styleFrom(
       minimumSize: const Size(34, 30),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       padding: const EdgeInsets.symmetric(horizontal: 9),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
       side: BorderSide(color: scheme.outlineVariant),
       backgroundColor: scheme.surfaceContainerLow,
     );
@@ -908,12 +929,17 @@ class _GalleryCountEditorState extends State<_GalleryCountEditor> {
                     )
                   : style,
               onPressed: () => widget.onChanged(n),
-              child: Text('$n'),
+              child: Text(
+                '$n',
+                style: const TextStyle(
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
             ),
           ),
         Material(
           color: scheme.surfaceContainerLow,
-          shape: shape,
+          shape: innerShape,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -943,7 +969,7 @@ class _GalleryCountEditorState extends State<_GalleryCountEditor> {
                     border: InputBorder.none,
                     hintText: widget.label,
                   ),
-                  style: context.texts.labelLarge,
+                  style: context.texts.labelLarge?.tabularNums,
                   textAlign: TextAlign.center,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -979,9 +1005,7 @@ class _GalleryCountEditorState extends State<_GalleryCountEditor> {
           scheme.primary.withValues(alpha: .035),
           scheme.surfaceContainerLow,
         ),
-        shape: shape.copyWith(
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .5)),
-        ),
+        shape: outerShape,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

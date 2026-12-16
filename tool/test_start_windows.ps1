@@ -30,12 +30,19 @@ function Last-Session {
 }
 
 try {
-    foreach ($path in @("$project/tool", "$project/lib", "$sdk/bin")) {
+    foreach ($path in @("$project/tool", "$project/lib", "$project/windows/workshop", "$sdk/bin")) {
         New-Item -ItemType Directory -Path $path -Force | Out-Null
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'start_windows.ps1') -Destination $launcher
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'windows_runtime_files.ps1') -Destination (Join-Path $project 'tool/windows_runtime_files.ps1')
+    . (Join-Path $PSScriptRoot 'windows_runtime_files.ps1')
+    foreach ($name in $planaWorkshopFiles) {
+        Set-Content -LiteralPath "$project/windows/workshop/$name" -Value 'fixture v1'
+    }
     $realWorkspace = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-    Copy-Item -LiteralPath (Join-Path $realWorkspace 'start.bat') -Destination (Join-Path $fixture 'start.bat')
+    if (Test-Path -LiteralPath (Join-Path $realWorkspace 'start.bat')) {
+        Copy-Item -LiteralPath (Join-Path $realWorkspace 'start.bat') -Destination (Join-Path $fixture 'start.bat')
+    }
     Set-Content -LiteralPath "$project/pubspec.yaml" -Value 'name: launcher_fixture'
     Set-Content -LiteralPath "$project/lib/main.dart" -Value 'fixture v1'
     Add-Type -TypeDefinition @'
@@ -44,7 +51,14 @@ using System.IO;
 using System.Diagnostics;
 using System.Threading;
 public class LauncherFixture {
-    [STAThread] public static int Main() {
+    [STAThread] public static int Main(string[] args) {
+        if (args.Length == 1 && args[0] == "--build-output") {
+            var output = System.Text.Encoding.UTF8.GetBytes("\u250C\u2500\u2510 \u2713 \u6784\u5EFA OK\r\n");
+            Console.OpenStandardOutput().Write(output, 0, output.Length);
+            var error = System.Text.Encoding.UTF8.GetBytes("\u8BCA\u65AD stderr\r\n");
+            Console.OpenStandardError().Write(error, 0, error.Length);
+            return 0;
+        }
         File.AppendAllText(Environment.GetEnvironmentVariable("PLANA_TEST_STARTS"), Process.GetCurrentProcess().Id + "\n");
         Console.WriteLine("fixture stdout");
         Console.Error.WriteLine("fixture stderr");
@@ -67,32 +81,73 @@ echo {"packages":[]} > ".dart_tool\package_config.json"
 exit /b 0
 :build
 echo build>>"%PLANA_TEST_TRACE%"
+"%~dp0..\fixture.exe" --build-output
 if defined PLANA_TEST_BUILD_FAIL exit /b 8
 if not exist "build\windows\x64\runner\Release\data" mkdir "build\windows\x64\runner\Release\data"
 copy /y "%~dp0..\fixture.exe" "build\windows\x64\runner\Release\plana_app_for_windows.exe" >nul
 echo runtime>"build\windows\x64\runner\Release\flutter_windows.dll"
 echo snapshot>"build\windows\x64\runner\Release\data\app.so"
 echo icu>"build\windows\x64\runner\Release\data\icudtl.dat"
+if not exist "build\windows\x64\runner\Release\tools\idea" mkdir "build\windows\x64\runner\Release\tools\idea"
+copy /y "windows\workshop\*.*" "build\windows\x64\runner\Release\tools\idea\" >nul
 exit /b 0
 '@ | Set-Content -LiteralPath "$sdk/bin/flutter.bat" -Encoding ASCII
     $env:FLUTTER_ROOT = $sdk
     $env:PLANA_TEST_TRACE = $trace
     $env:PLANA_TEST_STARTS = $launches
 
-    Invoke-Launcher -Flags @('-BuildOnly', '-Offline')
+    $originalEncoding = [Console]::OutputEncoding
+    try {
+        [Console]::OutputEncoding = [Text.Encoding]::GetEncoding(936)
+        $consoleLines = @(& $launcher -BuildOnly -Offline 6>&1)
+        $legacyResult = $LASTEXITCODE
+        $restoredCodePage = [Console]::OutputEncoding.CodePage
+    } finally { [Console]::OutputEncoding = $originalEncoding }
+    Assert-That ($legacyResult -eq 0) 'build completes with a GBK console'
+    Assert-That ($restoredCodePage -eq 936) 'launcher restores the original console encoding'
+    $consoleText = $consoleLines -join [Environment]::NewLine
+    Write-Host $consoleText
     Assert-That ((Count-Builds) -eq 1) 'first run builds in a path with Unicode, spaces and shell metacharacters'
+    $build = Get-ChildItem -LiteralPath (Join-Path $fixture 'logs') -Filter '*-build.log' | Select-Object -First 1
+    $logged = [IO.File]::ReadAllText($build.FullName, [Text.UTF8Encoding]::new($false, $true))
+    $expected = -join @([char]0x250C, [char]0x2500, [char]0x2510, ' ', [char]0x2713, ' ', [char]0x6784, [char]0x5EFA, ' OK')
+    Assert-That ($consoleText.Contains($expected)) 'UTF-8 Flutter banner reaches the console from a GBK session'
+    Assert-That ($logged.Contains($expected)) 'UTF-8 box drawing, checkmark and Chinese stdout survive native capture'
+    Assert-That ($logged.Contains((-join @([char]0x8BCA, [char]0x65AD, ' stderr')))) 'UTF-8 diagnostics on stderr reach the build log'
     Invoke-Launcher -Flags @('-BuildOnly')
     Assert-That ((Count-Builds) -eq 1) 'unchanged source skips build'
-    # Exercise the actual batch entry point from an unrelated working directory.
-    Push-Location -LiteralPath $testRoot
-    try {
-        & $env:ComSpec /d /c ('call "{0}" -BuildOnly' -f (Join-Path $fixture 'start.bat')) | Out-Host
-        Assert-That ($LASTEXITCODE -eq 0) 'start.bat resolves its own directory'
-    } finally { Pop-Location }
+    # Only a full launcher workspace ships the batch wrapper above the project.
+    $batch = Join-Path $PSScriptRoot '../../start.bat'
+    if (Test-Path -LiteralPath $batch -PathType Leaf) {
+        Copy-Item -LiteralPath $batch -Destination (Join-Path $fixture 'start.bat')
+        Push-Location -LiteralPath $testRoot
+        try {
+            & $env:ComSpec /d /c ('call "{0}" -BuildOnly' -f (Join-Path $fixture 'start.bat')) | Out-Host
+            Assert-That ($LASTEXITCODE -eq 0) 'start.bat resolves its own directory'
+        } finally { Pop-Location }
+    } else {
+        Write-Host 'SKIP: optional start.bat wrapper is not part of this checkout.'
+    }
 
     Set-Content -LiteralPath "$project/lib/main.dart" -Value 'fixture v2'
     Invoke-Launcher -Flags @('-BuildOnly')
     Assert-That ((Count-Builds) -eq 2) 'source edit rebuilds'
+    Set-Content -LiteralPath "$project/windows/workshop/idea-engine.js" -Value 'fixture v2'
+    Invoke-Launcher -Flags @('-BuildOnly')
+    Assert-That ((Count-Builds) -eq 3) 'workshop-only edit rebuilds'
+    $engine = Join-Path (Split-Path $exe -Parent) 'tools/idea/idea-engine.js'
+    Assert-That ((Get-Content -LiteralPath $engine) -eq 'fixture v2') 'the updated script reaches the release'
+    Remove-Item -LiteralPath $engine
+    Invoke-Launcher -Flags @('-BuildOnly')
+    Assert-That ((Count-Builds) -eq 4) 'missing workshop script invalidates the cache'
+    Set-Content -LiteralPath "$project/windows/workshop/materials.zip" -Value 'library v2'
+    Invoke-Launcher -Flags @('-BuildOnly')
+    Assert-That ((Count-Builds) -eq 5) 'material library edit rebuilds'
+    $library = Join-Path (Split-Path $exe -Parent) 'tools/idea/materials.zip'
+    Assert-That ((Get-Content -LiteralPath $library) -eq 'library v2') 'the updated library reaches the release'
+    Remove-Item -LiteralPath $library
+    Invoke-Launcher -Flags @('-BuildOnly')
+    Assert-That ((Count-Builds) -eq 6) 'missing material library invalidates the cache'
     Add-Content -LiteralPath "$project/pubspec.yaml" -Value '# dependency change'
     Invoke-Launcher -Flags @('-BuildOnly')
     Assert-That (@(Get-Content -LiteralPath $trace | Where-Object { $_ -eq 'pub' }).Count -eq 2) 'dependency edit resolves packages again'

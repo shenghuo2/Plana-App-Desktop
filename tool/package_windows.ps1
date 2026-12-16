@@ -139,7 +139,7 @@ Plana source for this version is included as ../source-code.zip.
 "@ | Set-Content -LiteralPath (Join-Path $licenses 'WINDOWS-RUNTIME-NOTICES.txt') -Encoding UTF8
 
     @"
-Plana App Desktop Windows 测试版 $version
+Plana App Desktop Windows $version
 适用：Windows 10 / Windows 11，64 位（x64）。
 
 使用方法
@@ -148,6 +148,8 @@ Plana App Desktop Windows 测试版 $version
 2. 便携 ZIP：解压整个压缩包，打开 $packageName 文件夹，双击 plana_app_for_windows.exe。
 3. 首次使用，在「我的 → 账号与接入」配置自己的绘图服务；AI 助手按页面提示配置。
 4. $driveInstructions
+5. 如需灵感工坊，请安装 Python 3.10 或更高版本和 Node.js 18 或更高版本，
+   并确认能从 PATH 找到 pythonw.exe 和 node.exe。安装包自带素材库与抽取预设，不含个人角色库和抽卡记录。
 
 程序所需 DLL、资源和 Visual C++ 运行库已随包提供，无需安装 Flutter 或 Visual Studio。
 请保留整个程序文件夹，发送给朋友时发送 ZIP 或 -setup.exe 安装包。
@@ -170,26 +172,20 @@ Plana App Desktop Windows 测试版 $version
 已使用过本程序的 Windows 用户重装后，仍会读取自己的本地存档；这些存档不会随安装包分享给别人。
 
 反馈问题时，请提供版本 $version、操作步骤和出错截图。
-这是测试版，程序和安装包尚未进行代码签名。
+程序和安装包尚未进行代码签名。可用发布页的 SHA-256 清单校验下载文件。
 
 开源文件
 LICENSE.txt 和 THIRD_PARTY_NOTICES.md 为许可与第三方声明。
-source-code.zip 包含本版本 Windows 构建源码，测试使用时无需解压。
+source-code.zip 包含本版本 Windows 构建源码，使用程序时无需解压源码。
 "@ | Set-Content -LiteralPath (Join-Path $bundle '使用说明.txt') -Encoding UTF8
 
     # Include matching source without local build caches, logs, personal data or SDK paths.
     $sourceStage = Join-Path $work 'source/plana-app-windows'
     New-Item -ItemType Directory -Path $sourceStage -Force | Out-Null
-    $localToolConfig = (Join-Path $projectRoot 'tool/local') + [IO.Path]::DirectorySeparatorChar
     foreach ($directory in @('lib', 'assets', 'examples', 'icons', 'installer', 'test', 'tool', 'tools', 'windows')) {
         $sourceDirectory = Join-Path $projectRoot $directory
         Get-ChildItem -LiteralPath $sourceDirectory -File -Recurse -Force |
-            Where-Object {
-                !$_.FullName.StartsWith($localToolConfig, [StringComparison]::OrdinalIgnoreCase) -and
-                    $_.Name -notlike 'client_secret*.json' -and
-                    $_.FullName -notmatch '[\\/](ephemeral|__pycache__)[\\/]' -and
-                    $_.Extension -notin @('.log', '.pyc')
-            } |
+            Where-Object { Test-PlanaSourceFile $_.FullName.Substring($projectRoot.Length + 1) } |
             ForEach-Object {
                 $relative = $_.FullName.Substring($projectRoot.Length + 1)
                 $destination = Join-Path $sourceStage $relative
@@ -210,6 +206,7 @@ Install Flutter and Visual Studio with Desktop development with C++.
 From plana-app-windows, run: flutter pub get
 Then run: powershell -ExecutionPolicy Bypass -File tool/start_windows.ps1 -BuildOnly
 For the default Google sign-in client, see WINDOWS-README.md.
+The optional Idea workshop needs Python 3.10+ (pythonw.exe) and Node.js 18+ on PATH.
 The release workflow uses Flutter 3.44.2 / Dart 3.12.2.
 To package the Chinese installer and portable ZIP, install Inno Setup 6.5+
 and 7-Zip, then run tool/package_windows.ps1 (see WINDOWS-README.md).

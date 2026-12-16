@@ -15,20 +15,55 @@ import 'drive_backup.dart';
 import 'drive_crypto.dart';
 import 'drive_vault.dart';
 
+/// 云端备份 / 恢复的任务类型。
+enum CloudJobKind {
+  backup,
+  restore,
+  driveBackup,
+  driveRestore;
+
+  bool get isDrive => this == driveBackup || this == driveRestore;
+}
+
 /// 云端备份 / 恢复的进行状态。
-class CloudJobState {
-  const CloudJobState({this.kind, this.progress = '', this.result});
+sealed class CloudJobState {
+  const CloudJobState();
 
-  /// backup | restore | drive-backup | drive-restore;null = 空闲。
-  final String? kind;
+  bool get busy => this is CloudJobRunning;
 
-  /// 整体百分比(「42%」);空 = 还算不出来。
-  final String progress;
+  CloudJobKind? get kind => switch (this) {
+    CloudJobRunning(:final kind) => kind,
+    CloudJobIdle() => null,
+  };
+
+  /// 整体百分比(「42%」);空 = 还算不出来或已空闲。
+  String get progress => switch (this) {
+    CloudJobRunning(:final progress) => progress,
+    CloudJobIdle() => '',
+  };
 
   /// 最近一次结束的结果,备份页取走后清掉。
-  final ({String text, bool ok})? result;
+  ({String text, bool ok})? get result => switch (this) {
+    CloudJobIdle(:final result) => result,
+    CloudJobRunning() => null,
+  };
+}
 
-  bool get busy => kind != null;
+final class CloudJobIdle extends CloudJobState {
+  const CloudJobIdle({this.result});
+
+  @override
+  final ({String text, bool ok})? result;
+}
+
+final class CloudJobRunning extends CloudJobState {
+  const CloudJobRunning(this.kind, {this.progress = ''});
+
+  @override
+  final CloudJobKind kind;
+
+  @override
+  final String progress;
 }
 
 /// 灵感库备份前从云端拉好的那份(恢复用)。
@@ -47,7 +82,7 @@ final cloudJobProvider = NotifierProvider<CloudJob, CloudJobState>(
 /// 服务保活,通知栏显示进度;在后台跑完留一条结果通知。
 class CloudJob extends Notifier<CloudJobState> {
   @override
-  CloudJobState build() => const CloudJobState();
+  CloudJobState build() => const CloudJobIdle();
 
   BackendClient get _client => ref.read(backendClientProvider);
 
@@ -58,16 +93,18 @@ class CloudJob extends Notifier<CloudJobState> {
   final _weights = <String, int>{};
   final _fracs = <String, double>{};
 
-  /// 备份页把结果提示过了。
+  /// 备份页把结果提示过了(绝不覆盖正在运行中的进度)。
   void takeResult() {
-    if (state.result != null) state = CloudJobState(kind: state.kind);
+    if (state case CloudJobIdle(result: != null)) {
+      state = const CloudJobIdle();
+    }
   }
 
   Future<void> backup(
     String sessionId, {
     required bool inspiration,
     required bool vibes,
-  }) => _run('backup', '正在备份到云端', '备份', (done, failed) async {
+  }) => _run(CloudJobKind.backup, '正在备份到云端', '备份', (done, failed) async {
     if (vibes) {
       _weights['推送 Vibe'] = [
         for (final e in ref.read(vibeLibraryProvider).value ?? <VibeEntry>[])
@@ -131,7 +168,7 @@ class CloudJob extends Notifier<CloudJobState> {
     int inspirationCount = 0,
     required bool vibes,
     int vibeCount = 0,
-  }) => _run('restore', '正在从云端恢复', '恢复', (done, failed) async {
+  }) => _run(CloudJobKind.restore, '正在从云端恢复', '恢复', (done, failed) async {
     if (inspiration != null) {
       _weights['恢复预览'] = TagLibrary.previewRefCount(
         inspiration.categories,
@@ -189,7 +226,10 @@ class CloudJob extends Notifier<CloudJobState> {
     required bool inspiration,
     required bool vibes,
     bool overwrite = false,
-  }) => _run('drive-backup', '正在备份到 Google 云端硬盘', '备份', (done, failed) async {
+  }) => _run(CloudJobKind.driveBackup, '正在备份到 Google 云端硬盘', '备份', (
+    done,
+    failed,
+  ) async {
     if (inspiration) _weights['上传预览'] = plan.previewBytes;
     if (vibes) _weights['上传 Vibe'] = plan.vibeBytes;
     final r = await ref
@@ -233,7 +273,10 @@ class CloudJob extends Notifier<CloudJobState> {
     DriveSnapshot snap, {
     required bool inspiration,
     required bool vibes,
-  }) => _run('drive-restore', '正在从 Google 云端硬盘恢复', '恢复', (done, failed) async {
+  }) => _run(CloudJobKind.driveRestore, '正在从 Google 云端硬盘恢复', '恢复', (
+    done,
+    failed,
+  ) async {
     if (snap.inspiration case final j? when inspiration) {
       _weights['恢复预览'] = TagLibrary.previewRefCount(
         j['categories'] is Map<String, dynamic>
@@ -263,13 +306,13 @@ class CloudJob extends Notifier<CloudJobState> {
   });
 
   Future<void> _run(
-    String kind,
+    CloudJobKind kind,
     String title,
     String verb,
     Future<void> Function(List<String> done, List<String> failed) body,
   ) async {
     if (state.busy) return;
-    state = CloudJobState(kind: kind);
+    state = CloudJobRunning(kind);
     _weights.clear();
     _fracs.clear();
     LiveProgress.instance.beginBackup(title);
@@ -291,7 +334,7 @@ class CloudJob extends Notifier<CloudJobState> {
       success: ok,
       keep: !foreground,
     );
-    state = CloudJobState(result: (text: text, ok: ok));
+    state = CloudJobIdle(result: (text: text, ok: ok));
   }
 
   /// 报某阶段的进度(有字节数按字节,否则按件数),折成整体百分比:页面那行随时刷,
@@ -303,6 +346,7 @@ class CloudJob extends Notifier<CloudJobState> {
     int bytesDone = 0,
     int bytesTotal = 0,
   }) {
+    if (!ref.mounted) return;
     if (bytesTotal > 0) {
       _fracs[label] = (bytesDone / bytesTotal).clamp(0.0, 1.0);
     } else if (total > 0) {
@@ -318,10 +362,9 @@ class CloudJob extends Notifier<CloudJobState> {
                   100 /
                   sum)
               .floor();
-    state = CloudJobState(
-      kind: state.kind,
-      progress: pct == null ? '' : '$pct%',
-    );
+    if (state case CloudJobRunning(:final kind)) {
+      state = CloudJobRunning(kind, progress: pct == null ? '' : '$pct%');
+    }
     final now = DateTime.now();
     if (now.difference(_notifiedAt) < const Duration(seconds: 1) &&
         done < total) {

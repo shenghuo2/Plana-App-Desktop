@@ -1,7 +1,6 @@
 import '../../core/util/canonical_number.dart';
 import 'dart:convert';
 
-import '../../core/util/transparency.dart';
 import 'auto_text.dart';
 import 'char_position.dart';
 import 'models.dart';
@@ -10,8 +9,8 @@ import 'nai_request.dart'
         CharRefPayload,
         Img2ImgRef,
         naiModelId,
+        naiPromptWithBackground,
         naiSamplerId,
-        naiSupportsTransparency,
         normalizeVibeStrengths;
 import 'prompt_presets.dart'
     show builtinPresetHasPositive, promptPresetTagHints, ucPresetValue;
@@ -71,12 +70,10 @@ Map<String, dynamic> buildBotParams(
         )
       : s.prompt;
   final tagHints = promptPresetTagHints(presetId);
-  // 透明背景:同直连。这边发的是基准模型 —— 重绘时的 -inpainting 换名由服务端
-  // 做,它自己也按最终模型再判一次 V5,所以这里不用替它算。
-  final canTransparent = naiSupportsTransparency(model);
+  final background = naiPromptWithBackground(s, promptText, chars);
 
   final params = <String, dynamic>{
-    'positivePrompt': promptText,
+    'positivePrompt': background.text,
     'negativePrompt': s.negativePrompt,
     'width': p.width,
     'height': p.height,
@@ -92,12 +89,9 @@ Map<String, dynamic> buildBotParams(
     'qualityToggle': qualityToggle ?? builtinPresetHasPositive(presetId),
     'tagHintQt': tagHints.qt,
     'tagHintUcPreset': tagHints.ucPreset,
-    if (canTransparent) ...{
+    if (background.transparent case final transparent?) ...{
       'straightAlpha': straightAlpha,
-      'tagHintTransparentBackground': anyPromptHasTransparentBackground(
-        promptText,
-        [for (final c in chars) c.positive],
-      ),
+      'tagHintTransparentBackground': transparent,
     },
     if (img2img?.upscaledEnhance == true) 'upscaledEnhance': true,
     // 与直连同一个函数:后端对 int 是原样透传的,这里发错就直接写进图片元数据。

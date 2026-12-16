@@ -143,7 +143,7 @@ class _ResultStripState extends ConsumerState<ResultStrip>
           ),
           if (widget.inlineDetails)
             AnimatedSize(
-              duration: const Duration(milliseconds: 180),
+              duration: Motion.of(context, const Duration(milliseconds: 180)),
               alignment: Alignment.topCenter,
               child: _expanded
                   ? Padding(

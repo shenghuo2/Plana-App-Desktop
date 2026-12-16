@@ -132,7 +132,7 @@ class ThemeSwatch extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.scheme;
     final dot = AnimatedContainer(
-      duration: Motion.fast,
+      duration: Motion.of(context, Motion.fast),
       width: size,
       height: size,
       padding: const EdgeInsets.all(3),

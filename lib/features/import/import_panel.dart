@@ -159,10 +159,13 @@ enum _ImportPick {
   };
 }
 
+enum _ImportBusyAction { img2img, vibe, charRef, reverse, upscaling }
+
 class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
   ImportAlbumChoice _albumChoice = const ImportAlbumChoice();
   bool _loading = true;
-  bool _upscaling = false;
+  _ImportBusyAction? _busyAction;
+  bool get _upscaling => _busyAction == _ImportBusyAction.upscaling;
   bool _metadataOpen = false;
   _ImportPick? _lastPick;
   ImageMetadata? _meta;
@@ -1262,93 +1265,113 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
 
   // ---- 用作 ----
   Future<void> _useAsImg2img() async {
-    final before = _before();
-    final base = await prepareImg2ImgBase(widget.bytes);
-    if (!mounted) return;
-    if (ref.read(canvasWorkspaceProvider).find(before.canvasId) == null) return;
-    ref
-        .read(generateProvider.notifier)
-        .setImg2ImgImage(
-          image: base.image,
-          width: base.w,
-          height: base.h,
-          canvasId: before.canvasId,
-        );
-    final p = before.state.params;
-    final changed = p.width != base.w || p.height != base.h;
-    _finish(
-      changed
-          ? context.l10n.setAsBaseImageRes(base.w, base.h)
-          : context.l10n.setAsBaseImage,
-      Icons.image_outlined,
-      before,
-    );
+    if (_busyAction != null) return;
+    setState(() => _busyAction = _ImportBusyAction.img2img);
+    try {
+      final before = _before();
+      final base = await prepareImg2ImgBase(widget.bytes);
+      if (!mounted) return;
+      if (ref.read(canvasWorkspaceProvider).find(before.canvasId) == null) {
+        return;
+      }
+      ref
+          .read(generateProvider.notifier)
+          .setImg2ImgImage(
+            image: base.image,
+            width: base.w,
+            height: base.h,
+            canvasId: before.canvasId,
+          );
+      final p = before.state.params;
+      final changed = p.width != base.w || p.height != base.h;
+      _finish(
+        changed
+            ? context.l10n.setAsBaseImageRes(base.w, base.h)
+            : context.l10n.setAsBaseImage,
+        Icons.image_outlined,
+        before,
+      );
+    } finally {
+      if (mounted) setState(() => _busyAction = null);
+    }
   }
 
   Future<void> _useAsVibe() async {
-    final before = _before();
-    final bytes = widget.bytes;
-    final hash = await compute(_sha256Hex, bytes);
-    if (!mounted ||
-        ref.read(canvasWorkspaceProvider).activeId != before.canvasId) {
-      return;
-    }
+    if (_busyAction != null) return;
+    setState(() => _busyAction = _ImportBusyAction.vibe);
     try {
-      await ref
-          .read(vibeLibraryProvider.notifier)
-          .importImageBytes(bytes, widget.displayName, knownHash: hash);
-    } catch (_) {}
-    if (!mounted ||
-        ref.read(canvasWorkspaceProvider).activeId != before.canvasId) {
-      return;
+      final before = _before();
+      final bytes = widget.bytes;
+      final hash = await compute(_sha256Hex, bytes);
+      if (!mounted ||
+          ref.read(canvasWorkspaceProvider).activeId != before.canvasId) {
+        return;
+      }
+      try {
+        await ref
+            .read(vibeLibraryProvider.notifier)
+            .importImageBytes(bytes, widget.displayName, knownHash: hash);
+      } catch (_) {}
+      if (!mounted ||
+          ref.read(canvasWorkspaceProvider).activeId != before.canvasId) {
+        return;
+      }
+      final hadCharRefs = before.state.enabledCharRefs > 0;
+      ref
+          .read(generateProvider.notifier)
+          .addVibe(image: bytes, name: widget.displayName, imageHash: hash);
+      _finish(
+        hadCharRefs ? context.l10n.addedVibeMutex : context.l10n.addedVibe,
+        hadCharRefs ? Icons.swap_horiz : Icons.palette_outlined,
+        before,
+      );
+    } finally {
+      if (mounted) setState(() => _busyAction = null);
     }
-    final hadCharRefs = before.state.enabledCharRefs > 0;
-    ref
-        .read(generateProvider.notifier)
-        .addVibe(image: bytes, name: widget.displayName, imageHash: hash);
-    _finish(
-      hadCharRefs ? context.l10n.addedVibeMutex : context.l10n.addedVibe,
-      hadCharRefs ? Icons.swap_horiz : Icons.palette_outlined,
-      before,
-    );
   }
 
   Future<void> _useAsCharRef() async {
-    final before = _before();
-    final bytes = widget.bytes;
-    final hash = await compute(_sha256Hex, bytes);
-    if (!mounted ||
-        ref.read(canvasWorkspaceProvider).activeId != before.canvasId) {
-      return;
-    }
+    if (_busyAction != null) return;
+    setState(() => _busyAction = _ImportBusyAction.charRef);
     try {
-      await ref
-          .read(charLibraryProvider.notifier)
-          .importImageBytes(bytes, widget.displayName, knownHash: hash);
-    } catch (_) {}
-    if (!mounted ||
-        ref.read(canvasWorkspaceProvider).activeId != before.canvasId) {
-      return;
+      final before = _before();
+      final bytes = widget.bytes;
+      final hash = await compute(_sha256Hex, bytes);
+      if (!mounted ||
+          ref.read(canvasWorkspaceProvider).activeId != before.canvasId) {
+        return;
+      }
+      try {
+        await ref
+            .read(charLibraryProvider.notifier)
+            .importImageBytes(bytes, widget.displayName, knownHash: hash);
+      } catch (_) {}
+      if (!mounted ||
+          ref.read(canvasWorkspaceProvider).activeId != before.canvasId) {
+        return;
+      }
+      if (ref.read(generateProvider).preciseRefsPausedByInpaint) {
+        hintSnack(context, context.l10n.v5ReferenceInpaint);
+        return;
+      }
+      final hadVibes = before.state.enabledVibes > 0;
+      ref
+          .read(generateProvider.notifier)
+          .addCharRef(image: bytes, name: widget.displayName, imageHash: hash);
+      _finish(
+        hadVibes ? context.l10n.addedCharRefMutex : context.l10n.addedCharRef,
+        hadVibes ? Icons.swap_horiz : Icons.face_retouching_natural,
+        before,
+      );
+    } finally {
+      if (mounted) setState(() => _busyAction = null);
     }
-    if (ref.read(generateProvider).preciseRefsPausedByInpaint) {
-      hintSnack(context, context.l10n.v5ReferenceInpaint);
-      return;
-    }
-    final hadVibes = before.state.enabledVibes > 0;
-    ref
-        .read(generateProvider.notifier)
-        .addCharRef(image: bytes, name: widget.displayName, imageHash: hash);
-    _finish(
-      hadVibes ? context.l10n.addedCharRefMutex : context.l10n.addedCharRef,
-      hadVibes ? Icons.swap_horiz : Icons.face_retouching_natural,
-      before,
-    );
   }
 
   /// 外部图片直接走 NAI 固定 2× 超分,不修改创作页的提示词或图生图状态。
   Future<void> _superResolve() async {
-    if (_loading || _upscaling) return;
-    setState(() => _upscaling = true);
+    if (_loading || _busyAction != null) return;
+    setState(() => _busyAction = _ImportBusyAction.upscaling);
     final target = ref.read(gallerySaveTargetProvider);
     final gallery = ref.read(galleryProvider.notifier);
     final selectionRevision = gallery.selectionRevision;
@@ -1387,23 +1410,29 @@ class _ImportImagePanelState extends ConsumerState<ImportImagePanel> {
         );
       }
     } finally {
-      if (mounted) setState(() => _upscaling = false);
+      if (mounted) setState(() => _busyAction = null);
     }
   }
 
   /// AI 反推:弹窗选模型 → 反推 → 成功后关弹窗,面板切到「反推结果」单条正向页。
   Future<void> _reverse() async {
-    final canvasId = ref.read(canvasWorkspaceProvider).activeId;
-    final tags = await showDialog<String>(
-      context: context,
-      builder: (_) => _ReverseDialog(bytes: widget.bytes),
-    );
-    if (tags == null || tags.isEmpty || !mounted) return;
-    setState(() {
-      _reverseTags = tags;
-      _reverseCanvasId = canvasId;
-      _useReverse = true;
-    });
+    if (_busyAction != null) return;
+    setState(() => _busyAction = _ImportBusyAction.reverse);
+    try {
+      final canvasId = ref.read(canvasWorkspaceProvider).activeId;
+      final tags = await showDialog<String>(
+        context: context,
+        builder: (_) => _ReverseDialog(bytes: widget.bytes),
+      );
+      if (tags == null || tags.isEmpty || !mounted) return;
+      setState(() {
+        _reverseTags = tags;
+        _reverseCanvasId = canvasId;
+        _useReverse = true;
+      });
+    } finally {
+      if (mounted) setState(() => _busyAction = null);
+    }
   }
 
   void _writeImagePrompts(

@@ -39,7 +39,11 @@ class _ExpandBodyState extends State<ExpandBody>
   void didUpdateWidget(covariant ExpandBody old) {
     super.didUpdateWidget(old);
     if (widget.expanded != old.expanded) {
-      widget.expanded ? _c.forward() : _c.reverse();
+      if (Motion.reduced(context)) {
+        _c.value = widget.expanded ? 1 : 0;
+      } else {
+        widget.expanded ? _c.forward() : _c.reverse();
+      }
     }
   }
 

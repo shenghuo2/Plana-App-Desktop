@@ -1045,6 +1045,9 @@ class GalleryGridContentState extends ConsumerState<GalleryGridContent>
               onChanged: _onSearchChanged,
               decoration: InputDecoration(
                 isDense: true,
+                constraints: const BoxConstraints.tightFor(
+                  height: AppControlHeight.regular,
+                ),
                 prefixIcon: const Icon(Icons.search, size: 20),
                 hintText: context.l10n.desktopSearchPromptsSeedsOrImageIDs,
                 suffixIcon: _searchCtrl.text.isEmpty
@@ -1123,7 +1126,7 @@ class GalleryGridContentState extends ConsumerState<GalleryGridContent>
           if (search.building)
             Text(
               context.l10n.indexingProgress(search.done, search.total),
-              style: context.texts.bodySmall,
+              style: context.texts.bodySmall?.tabularNums,
             ),
         ],
       ),
@@ -1960,7 +1963,12 @@ class GalleryGridContentState extends ConsumerState<GalleryGridContent>
   Future<void> _deletePicked() async {
     final ids = _picked.toList();
     if (ids.isEmpty) return;
-    if (!await confirmGalleryBatchDelete(context, ids.length) || !mounted) {
+    if (!await confirmGalleryBatchDelete(
+          context,
+          ids.length,
+          retention: ref.read(uiPrefsProvider).galleryTrashKeepDays,
+        ) ||
+        !mounted) {
       return;
     }
     await moveGalleryImagesToTrash(context, ids);

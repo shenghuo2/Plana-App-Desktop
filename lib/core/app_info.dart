@@ -10,11 +10,18 @@ import '../l10n/l10n.dart';
 /// 存储标识独立于显示名,改名不迁移用户配置、图库或加密令牌。
 const kAppName = 'Plana App Desktop';
 const kAppTagline = 'NovelAI 桌面创作端';
-const kAppVersion = '1.2.5-desktop.4';
-const kAppBuild = '78';
+const kAppVersion = '1.2.6-desktop';
+const kAppBuild = '79';
 
-/// 预发布版(版号带 `-`):关于页加内测标,免得测试反馈回来分不清版本。
-bool get kIsPrerelease => kAppVersion.contains('-');
+/// 桌面正式版沿用 -windows.N 编号。desktop 构建渠道沿用预发布语义，保持更新测试行为一致。
+bool isPrereleaseVersion(String version) {
+  final tag = version.trim().split('+').first;
+  return tag.contains('-') &&
+      !RegExp(r'^[vV]?\d+\.\d+\.\d+-windows\.\d+$').hasMatch(tag);
+}
+
+/// 预发布版(版号带 `-beta` 等非正式后缀):关于页加内测标,免得测试反馈回来分不清版本。
+bool get kIsPrerelease => isPrereleaseVersion(kAppVersion);
 
 /// 法典图鉴的数据来源。
 const kCodexSourceUrl = 'https://novelai.quicktagcloud.com/';

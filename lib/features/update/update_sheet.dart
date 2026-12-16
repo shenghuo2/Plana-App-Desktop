@@ -83,11 +83,11 @@ class _UpdateRowState extends ConsumerState<UpdateRow> {
     final failed = desktop ? status?.error != null : _failed;
     final (String value, Color? color) = switch (null) {
       _ when checking => ('检查中…', null),
-      _ when failed => ('检查失败', scheme.error),
       _ when r != null && r.hasUpdate => (
         '新版本 ${r.release!.display}',
         scheme.tertiary,
       ),
+      _ when failed => ('检查失败', scheme.error),
       _ when r != null => ('已是最新', null),
       _ => ('', null),
     };

@@ -146,13 +146,15 @@ void main() {
   );
 
   test(
-    'expiry uses 30 local calendar days and never purges a newly restored entry',
+    'expiry uses 30 complete days and never purges a newly restored entry',
     () async {
       final a = add(1), b = add(2);
       final now = DateTime(2050, 3, 31, 0, 1);
       await gallery().deleteResults([a], now: DateTime(2050, 3, 1, 23, 59));
       await gallery().deleteResults([b], now: DateTime(2050, 3, 2));
       await gallery().purgeExpiredTrash(now: now);
+      expect(trash(), [b, a]);
+      await gallery().purgeExpiredTrash(now: DateTime(2050, 3, 31, 23, 59));
       expect(trash(), [b]);
       expect(await stores.gallery.readImage(a), isNull);
       expect(await stores.gallery.readImage(b), png);

@@ -30,6 +30,14 @@ if [[ ! -d "$app_path" ]]; then
   exit 1
 fi
 
+if [[ -d windows/workshop ]]; then
+  workshop_dest="$app_path/Contents/Resources/tools/idea"
+  rm -rf "$workshop_dest"
+  mkdir -p "$workshop_dest"
+  cp windows/workshop/*.py windows/workshop/*.js windows/workshop/*.cjs \
+    windows/workshop/materials.zip "$workshop_dest/"
+fi
+
 macho_count=0
 thinned_count=0
 while IFS= read -r -d '' candidate; do

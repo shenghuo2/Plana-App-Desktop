@@ -1118,12 +1118,18 @@ class _MachineRow extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 2),
       child: Row(
         children: [
-          Icon(
-            ready ? Icons.circle : Icons.more_horiz,
-            size: ready ? 7 : 14,
-            color: ready ? scheme.primary : scheme.outline,
+          SizedBox(
+            width: 18,
+            height: 18,
+            child: Center(
+              child: Icon(
+                ready ? Icons.circle : Icons.more_horiz,
+                size: ready ? 7 : 14,
+                color: ready ? scheme.primary : scheme.outline,
+              ),
+            ),
           ),
-          SizedBox(width: ready ? 10 : 5),
+          const SizedBox(width: 6),
           Expanded(
             child: Text(
               m.label,

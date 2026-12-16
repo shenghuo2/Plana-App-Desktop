@@ -38,14 +38,20 @@ class DesktopVersionButton extends ConsumerWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('v$kAppVersion', style: TextStyle(fontSize: 11)),
+            Text(
+              'v$kAppVersion',
+              style: const TextStyle(
+                fontSize: 12,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
             if (release != null) ...[
               const SizedBox(width: 6),
               Icon(
                 Icons.upgrade,
                 key: const ValueKey('desktop-update-marker'),
                 color: context.scheme.tertiary,
-                size: 18,
+                size: 15,
                 semanticLabel: '有新版本',
               ),
             ],
@@ -72,7 +78,12 @@ class _VersionPanel extends ConsumerWidget {
         children: [
           Text(kAppName, style: context.texts.titleMedium),
           const SizedBox(height: 6),
-          Text('版本 $kAppVersion · 构建 $kAppBuild'),
+          Text(
+            '版本 $kAppVersion · 构建 $kAppBuild',
+            style: const TextStyle(
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
           const SizedBox(height: 6),
           Text('远端上传版', style: context.texts.bodySmall),
           const SizedBox(height: 16),
@@ -86,6 +97,7 @@ class _VersionPanel extends ConsumerWidget {
               color: release != null
                   ? context.scheme.tertiary
                   : context.scheme.onSurfaceVariant,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           if (status.error != null) ...[
@@ -102,6 +114,9 @@ class _VersionPanel extends ConsumerWidget {
               update.stage == MacOSUpdateStage.downloading
                   ? '更新包下载中 · ${update.percent}%'
                   : '正在准备更新…',
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
             ),
           ],
           const SizedBox(height: 14),

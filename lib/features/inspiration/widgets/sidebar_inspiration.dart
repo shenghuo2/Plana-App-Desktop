@@ -41,29 +41,29 @@ class SidebarLibraryScope extends StatelessWidget {
     );
     const buttonSize = Size(80, 42);
     const buttonPadding = EdgeInsets.symmetric(horizontal: 12);
-    Widget scope(
-      String label,
-      IconData icon,
-      int index,
-      bool selected,
-    ) => Semantics(
-      selected: selected,
-      child: TextButton.icon(
-        key: ValueKey('sidebar-scope-$index'),
-        onPressed: () => onScope(index),
-        style: TextButton.styleFrom(
-          minimumSize: buttonSize,
-          padding: buttonPadding,
-          textStyle: labelStyle,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          foregroundColor: selected ? scheme.primary : scheme.onSurfaceVariant,
-          backgroundColor: selected ? scheme.primaryContainer : null,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-        ),
-        icon: Icon(icon, size: 18),
-        label: Text(label),
-      ),
-    );
+    Widget scope(String label, IconData icon, int index, bool selected) =>
+        Semantics(
+          selected: selected,
+          child: TextButton.icon(
+            key: ValueKey('sidebar-scope-$index'),
+            onPressed: () => onScope(index),
+            style: TextButton.styleFrom(
+              minimumSize: buttonSize,
+              padding: buttonPadding,
+              textStyle: labelStyle,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              foregroundColor: selected
+                  ? scheme.primary
+                  : scheme.onSurfaceVariant,
+              backgroundColor: selected ? scheme.primaryContainer : null,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            icon: Icon(icon, size: 18),
+            label: Text(label),
+          ),
+        );
     final remoteLabels = [
       context.l10n.publicLibrary,
       ...sources,
@@ -91,7 +91,7 @@ class SidebarLibraryScope extends StatelessWidget {
             backgroundColor: selected ? scheme.primaryContainer : null,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(10),
             ),
           ),
           child: Row(
@@ -99,7 +99,7 @@ class SidebarLibraryScope extends StatelessWidget {
             children: [
               Icon(
                 index == 1 ? Icons.public : Icons.collections_bookmark_outlined,
-                size: 17,
+                size: 18,
               ),
               const SizedBox(width: 4),
               Flexible(

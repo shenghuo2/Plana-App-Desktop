@@ -1,9 +1,12 @@
+import '../../features/gallery/models.dart' show kTrashKeepDays;
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_stores.dart';
 import '../../features/gallery/gallery_date_filter.dart';
+
+enum WorkshopChatMode { current, newChat, temporary }
 
 /// 零散界面偏好的统一出处:那些「选了一次就该一直是那样」、但又不值得各开一份
 /// 存储的小状态(页签、时间范围、排序、筛选)。
@@ -29,6 +32,10 @@ class UiPrefs {
     this.galleryGroupBy = 'day',
     this.galleryColumns = 3,
     this.inspirationColumns = const {},
+    this.workshopNewCanvas = true,
+    this.workshopChatMode = WorkshopChatMode.newChat,
+    this.collapsedAlbumGroups = const {},
+    this.galleryTrashKeepDays = kTrashKeepDays,
     this.lastPages = const {},
   });
 
@@ -69,8 +76,12 @@ class UiPrefs {
   /// 与图库只记一份相反:四类卡片形状不一样(角色竖、画风横、其余方),同一个
   /// 列数在各类下的疏密差得很远。各类的上下界跟卡片形状走,由灵感页夹。
   final Map<String, int> inspirationColumns;
+  final bool workshopNewCanvas;
+  final WorkshopChatMode workshopChatMode;
 
   /// Last category per picker/editor entry point, using stable category IDs.
+  final Set<String> collapsedAlbumGroups;
+  final int galleryTrashKeepDays;
   final Map<String, String> lastPages;
 
   UiPrefs copyWith({
@@ -85,6 +96,10 @@ class UiPrefs {
     String? galleryGroupBy,
     int? galleryColumns,
     Map<String, int>? inspirationColumns,
+    bool? workshopNewCanvas,
+    WorkshopChatMode? workshopChatMode,
+    Set<String>? collapsedAlbumGroups,
+    int? galleryTrashKeepDays,
     Map<String, String>? lastPages,
   }) => UiPrefs(
     statsRange: statsRange ?? this.statsRange,
@@ -102,6 +117,10 @@ class UiPrefs {
     galleryGroupBy: galleryGroupBy ?? this.galleryGroupBy,
     galleryColumns: galleryColumns ?? this.galleryColumns,
     inspirationColumns: inspirationColumns ?? this.inspirationColumns,
+    workshopNewCanvas: workshopNewCanvas ?? this.workshopNewCanvas,
+    workshopChatMode: workshopChatMode ?? this.workshopChatMode,
+    collapsedAlbumGroups: collapsedAlbumGroups ?? this.collapsedAlbumGroups,
+    galleryTrashKeepDays: galleryTrashKeepDays ?? this.galleryTrashKeepDays,
     lastPages: lastPages ?? this.lastPages,
   );
 
@@ -117,12 +136,22 @@ class UiPrefs {
     'galleryGroupBy': galleryGroupBy,
     'galleryColumns': galleryColumns,
     'inspirationColumns': inspirationColumns,
+    'workshopNewCanvas': workshopNewCanvas,
+    'workshopChatMode': workshopChatMode.name,
+    'collapsedAlbumGroups': collapsedAlbumGroups.toList(),
+    'galleryTrashKeepDays': galleryTrashKeepDays,
     'lastPages': lastPages,
   };
 
   /// 每一项各自兜底:某一项是垃圾值不该连累其余项(整份丢掉的话,用户会看到
   /// 「所有偏好一起被重置」,比单项回默认难查得多)。
   factory UiPrefs.fromJson(Map<String, dynamic> j) => UiPrefs(
+    workshopNewCanvas: j['workshopNewCanvas'] != false,
+    workshopChatMode:
+        WorkshopChatMode.values
+            .where((mode) => mode.name == j['workshopChatMode'])
+            .firstOrNull ??
+        WorkshopChatMode.newChat,
     statsRange: const {'today', 'week', 'month'}.contains(j['statsRange'])
         ? j['statsRange'] as String
         : 'week',
@@ -162,6 +191,16 @@ class UiPrefs {
             kGalleryMaxColumns,
           )
         : 3,
+    collapsedAlbumGroups: {
+      if (j['collapsedAlbumGroups'] case final List ids)
+        ...ids.whereType<String>(),
+    },
+    galleryTrashKeepDays:
+        j['galleryTrashKeepDays'] is int &&
+            (j['galleryTrashKeepDays'] as int) >= 0 &&
+            (j['galleryTrashKeepDays'] as int) <= 365
+        ? j['galleryTrashKeepDays'] as int
+        : kTrashKeepDays,
     lastPages: {
       if (j['lastPages'] case final Map m)
         for (final e in m.entries)

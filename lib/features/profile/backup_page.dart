@@ -37,6 +37,41 @@ import '../../l10n/l10n.dart';
 
 /// 云端条数与更新时间(unix 秒)。
 typedef _Cloud = ({int count, int updatedAt});
+typedef _DriveInfo = ({DriveSection? tags, DriveSection? vibes});
+
+enum _BackupOp {
+  restoreCheck,
+  driveVault,
+  driveConnect,
+  driveBackupCheck,
+  driveBackupPick,
+  driveRestoreCheck,
+  driveRestorePick,
+  importFile,
+  exportFile,
+}
+
+sealed class _RemoteSlot<T> {
+  const _RemoteSlot();
+}
+
+final class _RemoteInitial<T> extends _RemoteSlot<T> {
+  const _RemoteInitial();
+}
+
+final class _RemoteLoading<T> extends _RemoteSlot<T> {
+  const _RemoteLoading();
+}
+
+final class _RemoteLoaded<T> extends _RemoteSlot<T> {
+  const _RemoteLoaded(this.data);
+
+  final T data;
+}
+
+final class _RemoteFailed<T> extends _RemoteSlot<T> {
+  const _RemoteFailed();
+}
 
 Future<T?> _orNull<T>(Future<T> f) async {
   try {
@@ -56,19 +91,12 @@ class BackupPage extends ConsumerStatefulWidget {
 }
 
 class _BackupPageState extends ConsumerState<BackupPage> {
-  /// 本地文件的导入 / 导出在跑:import | export。云端备份 / 恢复见 [cloudJobProvider]。
-  String? _busy;
+  /// 本地 / 准备阶段操作锁;云端任务进行状态见 [cloudJobProvider]。
+  _BackupOp? _busyOp;
 
-  /// 云端状态;null 且不在读取中 = 读取失败。
-  _Cloud? _tagCloud;
-  _Cloud? _vibeCloud;
-  bool _tagLoading = true;
-  bool _vibeLoading = true;
-
-  /// 云端硬盘最新那份备份的两块;[_driveRead] = 读过且成功。
-  ({DriveSection? tags, DriveSection? vibes})? _drive;
-  bool _driveLoading = false;
-  bool _driveRead = false;
+  _RemoteSlot<_Cloud> _tagSlot = const _RemoteLoading();
+  _RemoteSlot<_Cloud> _vibeSlot = const _RemoteLoading();
+  _RemoteSlot<_DriveInfo> _driveSlot = const _RemoteInitial();
   int _driveReadId = 0;
 
   /// 进行中的进度(「Vibe 42/300」「推送 Vibe 3/48」),空 = 还没开始报数。
@@ -102,41 +130,36 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
   Future<void> _loadTagCloud() async {
     final session = ref.read(botSessionProvider).value;
-    _Cloud? c;
+    _RemoteSlot<_Cloud> nextSlot = const _RemoteFailed();
     if (session != null) {
       try {
         final r = await ref
             .read(backendClientProvider)
             .getTagBackup(session.sessionId);
-        c = (
+        nextSlot = _RemoteLoaded((
           count: r.counts.values.fold(0, (a, b) => a + b),
           updatedAt: r.updatedAt,
-        );
+        ));
       } catch (_) {}
     }
     if (mounted) {
-      setState(() {
-        _tagCloud = c;
-        _tagLoading = false;
-      });
+      setState(() => _tagSlot = nextSlot);
     }
   }
 
   Future<void> _loadVibeCloud() async {
     final session = ref.read(botSessionProvider).value;
-    _Cloud? c;
+    _RemoteSlot<_Cloud> nextSlot = const _RemoteFailed();
     if (session != null) {
       try {
-        c = await ref
+        final c = await ref
             .read(backendClientProvider)
             .getUserVibesState(session.sessionId);
+        nextSlot = _RemoteLoaded(c);
       } catch (_) {}
     }
     if (mounted) {
-      setState(() {
-        _vibeCloud = c;
-        _vibeLoading = false;
-      });
+      setState(() => _vibeSlot = nextSlot);
     }
   }
 
@@ -153,7 +176,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     return session?.sessionId;
   }
 
-  bool get _idle => _busy == null && !ref.read(cloudJobProvider).busy;
+  bool get _idle => _busyOp == null && !ref.read(cloudJobProvider).busy;
 
   void _tick(String label, int done, int total) {
     if (mounted) setState(() => _progress = '$label $done/$total');
@@ -188,7 +211,10 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         .where((e) => e.needsPush)
         .fold(0, (a, e) => a + e.sizeBytes);
     final over = picBytes > kPreviewQuotaBytes;
-    final tagCloudN = _tagCloud?.count ?? 0;
+    final tagCloudN = switch (_tagSlot) {
+      _RemoteLoaded(:final data) => data.count,
+      _ => 0,
+    };
     final picked = await showImportPicker(
       context,
       title: l10nNow.desktopChooseContentToBackUp,
@@ -241,7 +267,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     final sid = _sessionOrHint();
     if (sid == null) return;
     setState(() {
-      _busy = 'restore-check';
+      _busyOp = _BackupOp.restoreCheck;
       _progress = l10nNow.backupComparing;
     });
     final client = ref.read(backendClientProvider);
@@ -251,7 +277,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     ).wait;
     if (!mounted) return;
     setState(() {
-      _busy = null;
+      _busyOp = null;
       _progress = '';
     });
 
@@ -333,21 +359,16 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   Future<void> _loadDrive() async {
     final readId = ++_driveReadId;
     if (ref.read(googleDriveAuthProvider) == null) return;
-    setState(() => _driveLoading = true);
-    ({DriveSection? tags, DriveSection? vibes})? st;
-    var ok = false;
+    setState(() => _driveSlot = const _RemoteLoading());
+    _RemoteSlot<_DriveInfo> nextSlot = const _RemoteFailed();
     try {
-      st = await ref.read(driveBackupProvider).status();
-      ok = true;
+      final st = await ref.read(driveBackupProvider).status();
+      nextSlot = _RemoteLoaded(st);
     } catch (_) {}
     if (mounted &&
         readId == _driveReadId &&
         ref.read(googleDriveAuthProvider) != null) {
-      setState(() {
-        _drive = st;
-        _driveRead = ok;
-        _driveLoading = false;
-      });
+      setState(() => _driveSlot = nextSlot);
     }
   }
 
@@ -355,7 +376,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     if (!_idle || !await _ensureDrive() || !mounted) return;
     final backup = ref.read(driveBackupProvider);
     final scope = backup.accountScope;
-    setState(() => _busy = 'drive-vault');
+    setState(() => _busyOp = _BackupOp.driveVault);
     try {
       final changed = await DriveVaultDialog.show(
         context,
@@ -367,7 +388,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     } catch (e) {
       if (mounted) hintSnack(context, vaultErrorText(e));
     } finally {
-      if (mounted) setState(() => _busy = null);
+      if (mounted) setState(() => _busyOp = null);
     }
   }
 
@@ -400,7 +421,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   /// 没连就先连;连上(或本来就连着)返回 true。
   Future<bool> _ensureDrive() async {
     if (ref.read(googleDriveAuthProvider) != null) return true;
-    setState(() => _busy = 'drive-connect');
+    setState(() => _busyOp = _BackupOp.driveConnect);
     var ok = false;
     try {
       final auth = ref.read(googleDriveAuthProvider.notifier);
@@ -429,7 +450,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = null);
+      if (mounted) setState(() => _busyOp = null);
     }
     if (ok && mounted) unawaited(_loadDrive());
     return ok && mounted;
@@ -448,12 +469,10 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       confirmLabel: l10nNow.desktopDisconnect,
     );
     if (!ok || !mounted) return;
+    _driveReadId++;
     await ref.read(googleDriveAuthProvider.notifier).disconnect();
     if (mounted) {
-      setState(() {
-        _drive = null;
-        _driveRead = false;
-      });
+      setState(() => _driveSlot = const _RemoteInitial());
     }
   }
 
@@ -472,207 +491,226 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     if (!_idle) return;
     if (!await _ensureDrive()) return;
     setState(() {
-      _busy = 'drive-backup-check';
+      _busyOp = _BackupOp.driveBackupCheck;
       _progress = l10nNow.backupComparing;
     });
     DriveBackupPlan? plan;
+    var ownershipTransferred = false;
     try {
-      plan = await ref.read(driveBackupProvider).plan(onProgress: _tickDrive);
-    } catch (e) {
-      if (mounted) {
+      try {
+        plan = await ref.read(driveBackupProvider).plan(onProgress: _tickDrive);
+      } catch (e) {
+        if (mounted) {
+          hintSnack(
+            context,
+            e is VaultProblem || e is DriveException
+                ? vaultErrorText(e)
+                : l10nNow.backupDriveReadFailed('$e'),
+            icon: Icons.cloud_off_outlined,
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
+      if (!plan.hasTags && !plan.hasVibes) {
         hintSnack(
           context,
-          e is VaultProblem || e is DriveException
-              ? vaultErrorText(e)
-              : l10nNow.backupDriveReadFailed('$e'),
+          l10nNow.desktopNoLocalContentToBackUp,
+          icon: Icons.info_outline,
+        );
+        return;
+      }
+      final free = plan.free;
+      final pic = plan.previewBytes, vb = plan.vibeBytes;
+      bool fits(int n) => free == null || n <= free;
+      final full = free == null
+          ? null
+          : l10nNow.backupDriveInsufficient(fmtBytes(free));
+      setState(() {
+        _busyOp = _BackupOp.driveBackupPick;
+        _progress = '';
+      });
+      final picked = await showImportPicker(
+        context,
+        title: overwrite ? l10nNow.driveReplaceTitle : l10nNow.driveSmartBackup,
+        cloudAction: overwrite
+            ? CloudPickerAction.driveOverwrite
+            : CloudPickerAction.driveBackup,
+        availableBytes: free,
+        notice: overwrite ? l10nNow.driveReplaceHint : l10nNow.driveMergeHint,
+        confirmLabel: overwrite ? l10nNow.driveReplaceTitle : l10nNow.backup,
+        mergeHint: false,
+        options: [
+          ImportOption(
+            key: 'tag',
+            label: l10nNow.inspirationLibrary,
+            detail: l10nNow.driveCounts(plan.tagCount, plan.cloudTagCount),
+            uploadBytes: pic,
+            size: pic > 0 ? l10nNow.backupUploadPreviews(fmtBytes(pic)) : null,
+            enabled: plan.hasTags && fits(pic),
+            warning: fits(pic) ? null : full,
+          ),
+          ImportOption(
+            key: 'vibe',
+            label: 'Vibe',
+            detail: l10nNow.driveCounts(
+              plan.vibeState.length,
+              plan.cloudVibeCount,
+            ),
+            uploadBytes: vb,
+            size: vb > 0
+                ? l10nNow.backupUploadSize(fmtBytes(vb))
+                : l10nNow.backupUnchanged,
+            enabled: plan.hasVibes && fits(vb),
+            warning: fits(vb) ? null : full,
+          ),
+        ],
+      );
+      if (picked == null || picked.isEmpty || !mounted) return;
+      final need =
+          (picked.contains('tag') ? pic : 0) +
+          (picked.contains('vibe') ? vb : 0);
+      if (!fits(need)) {
+        hintSnack(
+          context,
+          l10nNow.backupDriveRemaining(fmtBytes(free!), fmtBytes(need)),
           icon: Icons.cloud_off_outlined,
         );
+        return;
       }
+      ownershipTransferred = true;
+      unawaited(
+        ref
+            .read(cloudJobProvider.notifier)
+            .driveBackup(
+              plan,
+              inspiration: picked.contains('tag'),
+              vibes: picked.contains('vibe'),
+              overwrite: overwrite,
+            ),
+      );
     } finally {
+      if (!ownershipTransferred) {
+        plan?.drive.close();
+      }
       if (mounted) {
         setState(() {
-          _busy = null;
+          _busyOp = null;
           _progress = '';
         });
       }
     }
-    if (plan == null) return;
-    if (!mounted) return plan.drive.close();
-    if (!plan.hasTags && !plan.hasVibes) {
-      hintSnack(
-        context,
-        l10nNow.desktopNoLocalContentToBackUp,
-        icon: Icons.info_outline,
-      );
-      return plan.drive.close();
-    }
-    final free = plan.free;
-    final pic = plan.previewBytes, vb = plan.vibeBytes;
-    bool fits(int n) => free == null || n <= free;
-    final full = free == null
-        ? null
-        : l10nNow.backupDriveInsufficient(fmtBytes(free));
-    final picked = await showImportPicker(
-      context,
-      title: overwrite ? l10nNow.driveReplaceTitle : l10nNow.driveSmartBackup,
-      cloudAction: overwrite
-          ? CloudPickerAction.driveOverwrite
-          : CloudPickerAction.driveBackup,
-      availableBytes: free,
-      notice: overwrite ? l10nNow.driveReplaceHint : l10nNow.driveMergeHint,
-      confirmLabel: overwrite ? l10nNow.driveReplaceTitle : l10nNow.backup,
-      mergeHint: false,
-      options: [
-        ImportOption(
-          key: 'tag',
-          label: l10nNow.inspirationLibrary,
-          detail: l10nNow.driveCounts(plan.tagCount, plan.cloudTagCount),
-          uploadBytes: pic,
-          size: pic > 0 ? l10nNow.backupUploadPreviews(fmtBytes(pic)) : null,
-          enabled: plan.hasTags && fits(pic),
-          warning: fits(pic) ? null : full,
-        ),
-        ImportOption(
-          key: 'vibe',
-          label: 'Vibe',
-          detail: l10nNow.driveCounts(
-            plan.vibeState.length,
-            plan.cloudVibeCount,
-          ),
-          uploadBytes: vb,
-          size: vb > 0
-              ? l10nNow.backupUploadSize(fmtBytes(vb))
-              : l10nNow.backupUnchanged,
-          enabled: plan.hasVibes && fits(vb),
-          warning: fits(vb) ? null : full,
-        ),
-      ],
-    );
-    if (picked == null || picked.isEmpty || !mounted) {
-      return plan.drive.close();
-    }
-    final need =
-        (picked.contains('tag') ? pic : 0) + (picked.contains('vibe') ? vb : 0);
-    if (!fits(need)) {
-      hintSnack(
-        context,
-        l10nNow.backupDriveRemaining(fmtBytes(free!), fmtBytes(need)),
-        icon: Icons.cloud_off_outlined,
-      );
-      return plan.drive.close();
-    }
-    unawaited(
-      ref
-          .read(cloudJobProvider.notifier)
-          .driveBackup(
-            plan,
-            inspiration: picked.contains('tag'),
-            vibes: picked.contains('vibe'),
-            overwrite: overwrite,
-          ),
-    );
   }
 
   Future<void> _driveRestore({bool fromCompatible = false}) async {
     if (!_idle) return;
     if (!await _ensureDrive()) return;
     setState(() {
-      _busy = 'drive-restore-check';
+      _busyOp = _BackupOp.driveRestoreCheck;
       _progress = l10nNow.desktopLoading;
     });
     DriveSnapshot? snap;
-    var failed = false;
+    var ownershipTransferred = false;
     try {
-      snap = await ref
-          .read(driveBackupProvider)
-          .snapshot(fromCompatible: fromCompatible);
-    } catch (e) {
-      failed = true;
-      if (mounted) {
-        hintSnack(context, switch (e) {
-          VaultProblem() => vaultErrorText(e),
-          DriveException(:final message) ||
-          FormatException(:final message) => message,
-          _ => l10nNow.backupDriveReadFailed('$e'),
-        }, icon: Icons.cloud_off_outlined);
+      var failed = false;
+      try {
+        snap = await ref
+            .read(driveBackupProvider)
+            .snapshot(fromCompatible: fromCompatible);
+      } catch (e) {
+        failed = true;
+        if (mounted) {
+          hintSnack(context, switch (e) {
+            VaultProblem() => vaultErrorText(e),
+            DriveException(:final message) ||
+            FormatException(:final message) => message,
+            _ => l10nNow.backupDriveReadFailed('$e'),
+          }, icon: Icons.cloud_off_outlined);
+        }
       }
+      if (snap == null) {
+        if (!failed && mounted) {
+          hintSnack(
+            context,
+            l10nNow.desktopNoBackupsInGoogleDriveYet,
+            icon: Icons.info_outline,
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
+      final tagN = DriveBackup.entryCount(snap);
+      final insp = snap.inspiration;
+      final tagOver = insp == null
+          ? 0
+          : ref
+                .read(tagLibraryProvider.notifier)
+                .previewMerge(
+                  insp['categories'] is Map<String, dynamic>
+                      ? insp['categories'] as Map<String, dynamic>
+                      : const {},
+                  custom: insp['custom'] is Map<String, dynamic>
+                      ? insp['custom'] as Map<String, dynamic>
+                      : null,
+                )
+                .overwrite;
+      final localIds = {
+        for (final e in ref.read(vibeLibraryProvider).value ?? const []) e.id,
+      };
+      final vibes = snap.vibes;
+      setState(() {
+        _busyOp = _BackupOp.driveRestorePick;
+        _progress = '';
+      });
+      final picked = await showImportPicker(
+        context,
+        title: fromCompatible
+            ? l10nNow.vaultImportCompatible
+            : l10nNow.desktopChooseContentToRestore,
+        cloudAction: CloudPickerAction.driveRestore,
+        notice: fromCompatible ? l10nNow.vaultImportHint : null,
+        confirmLabel: l10nNow.restore,
+        options: [
+          ImportOption(
+            key: 'tag',
+            label: l10nNow.inspirationLibrary,
+            detail: tagN > 0 ? l10nNow.itemsN(tagN) : l10nNow.backupNoneYet,
+            enabled: tagN > 0,
+            conflict: tagOver,
+          ),
+          ImportOption(
+            key: 'vibe',
+            label: 'Vibe',
+            detail: vibes.isNotEmpty
+                ? l10nNow.itemsN(vibes.length)
+                : l10nNow.backupNoneYet,
+            enabled: vibes.isNotEmpty,
+            conflict: vibes.where((v) => localIds.contains(v['id'])).length,
+          ),
+        ],
+      );
+      if (picked == null || picked.isEmpty || !mounted) return;
+      ownershipTransferred = true;
+      unawaited(
+        ref
+            .read(cloudJobProvider.notifier)
+            .driveRestore(
+              snap,
+              inspiration: picked.contains('tag'),
+              vibes: picked.contains('vibe'),
+            ),
+      );
     } finally {
+      if (!ownershipTransferred) {
+        snap?.drive.close();
+      }
       if (mounted) {
         setState(() {
-          _busy = null;
+          _busyOp = null;
           _progress = '';
         });
       }
     }
-    if (snap == null) {
-      if (!failed && mounted) {
-        hintSnack(
-          context,
-          l10nNow.desktopNoBackupsInGoogleDriveYet,
-          icon: Icons.info_outline,
-        );
-      }
-      return;
-    }
-    if (!mounted) return snap.drive.close();
-    final tagN = DriveBackup.entryCount(snap);
-    final insp = snap.inspiration;
-    final tagOver = insp == null
-        ? 0
-        : ref
-              .read(tagLibraryProvider.notifier)
-              .previewMerge(
-                insp['categories'] is Map<String, dynamic>
-                    ? insp['categories'] as Map<String, dynamic>
-                    : const {},
-                custom: insp['custom'] is Map<String, dynamic>
-                    ? insp['custom'] as Map<String, dynamic>
-                    : null,
-              )
-              .overwrite;
-    final localIds = {
-      for (final e in ref.read(vibeLibraryProvider).value ?? const []) e.id,
-    };
-    final vibes = snap.vibes;
-    final picked = await showImportPicker(
-      context,
-      title: fromCompatible
-          ? l10nNow.vaultImportCompatible
-          : l10nNow.desktopChooseContentToRestore,
-      cloudAction: CloudPickerAction.driveRestore,
-      notice: fromCompatible ? l10nNow.vaultImportHint : null,
-      confirmLabel: l10nNow.restore,
-      options: [
-        ImportOption(
-          key: 'tag',
-          label: l10nNow.inspirationLibrary,
-          detail: tagN > 0 ? l10nNow.itemsN(tagN) : l10nNow.backupNoneYet,
-          enabled: tagN > 0,
-          conflict: tagOver,
-        ),
-        ImportOption(
-          key: 'vibe',
-          label: 'Vibe',
-          detail: vibes.isNotEmpty
-              ? l10nNow.itemsN(vibes.length)
-              : l10nNow.backupNoneYet,
-          enabled: vibes.isNotEmpty,
-          conflict: vibes.where((v) => localIds.contains(v['id'])).length,
-        ),
-      ],
-    );
-    if (picked == null || picked.isEmpty || !mounted) {
-      return snap.drive.close();
-    }
-    unawaited(
-      ref
-          .read(cloudJobProvider.notifier)
-          .driveRestore(
-            snap,
-            inspiration: picked.contains('tag'),
-            vibes: picked.contains('vibe'),
-          ),
-    );
   }
 
   // ---- 文件导入 ----
@@ -686,7 +724,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     final file = res?.files.firstOrNull;
     if (file == null || !mounted) return;
     setState(() {
-      _busy = 'import';
+      _busyOp = _BackupOp.importFile;
       _progress = '';
       _result = null;
     });
@@ -739,7 +777,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     } finally {
       if (mounted) {
         setState(() {
-          _busy = null;
+          _busyOp = null;
           _progress = '';
         });
       }
@@ -748,14 +786,16 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
   /// 本 App 导出的备份包:灵感库 / Vibe 自选导入,按 id 合并。
   Future<WebBackupImportOutcome?> _importLocalBackup(String path) async {
-    final file = LocalBackupFile.open(path);
+    final file = await LocalBackupFile.openAsync(path);
     try {
+      if (!mounted) return null;
       final l = context.l10n;
       final tagN = file.inspirationCount, vibeN = file.vibeCount;
       if (tagN == 0 && vibeN == 0) throw FormatException(l.fileNoEntries);
       var conflict = 0;
       if (tagN > 0) {
-        final j = file.inspiration();
+        final j = await file.readInspiration();
+        if (!mounted) return null;
         if (j != null) {
           conflict = ref
               .read(tagLibraryProvider.notifier)
@@ -917,7 +957,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     );
     if (picked == null || picked.isEmpty || !mounted) return;
     setState(() {
-      _busy = 'export';
+      _busyOp = _BackupOp.exportFile;
       _progress = '';
     });
     File? zip;
@@ -965,29 +1005,35 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       } catch (_) {}
       if (mounted) {
         setState(() {
-          _busy = null;
+          _busyOp = null;
           _progress = '';
         });
       }
     }
   }
 
-  String _cloudStatus(bool authed, bool loading, _Cloud? c) {
+  String _cloudStatus(bool authed, _RemoteSlot<_Cloud> slot) {
     if (!authed) return context.l10n.notAvailableYet;
-    if (loading) return l10nNow.desktopLoading;
-    if (c == null) return l10nNow.backupReadFailed;
-    if (c.updatedAt <= 0) return l10nNow.backupNoneYet;
-    final t = DateTime.fromMillisecondsSinceEpoch(c.updatedAt * 1000);
-    return '${l10nNow.itemsN(c.count)} · ${_when(t)}';
+    return switch (slot) {
+      _RemoteInitial() || _RemoteLoading() => l10nNow.desktopLoading,
+      _RemoteFailed() => l10nNow.backupReadFailed,
+      _RemoteLoaded(:final data) when data.updatedAt <= 0 =>
+        l10nNow.backupNoneYet,
+      _RemoteLoaded(:final data) =>
+        '${l10nNow.itemsN(data.count)} · ${_when(DateTime.fromMillisecondsSinceEpoch(data.updatedAt * 1000))}',
+    };
   }
 
   /// 云端硬盘里某一块的条数与时间。
-  String _driveStatus(DriveSection? s) {
-    if (_driveLoading) return l10nNow.desktopLoading;
-    if (!_driveRead) return l10nNow.backupReadFailed;
-    return s == null
-        ? l10nNow.backupNoneYet
-        : '${l10nNow.itemsN(s.count)} · ${_when(s.at)}';
+  String _driveStatus(DriveSection? Function(_DriveInfo info) pick) {
+    return switch (_driveSlot) {
+      _RemoteInitial() || _RemoteLoading() => l10nNow.desktopLoading,
+      _RemoteFailed() => l10nNow.backupReadFailed,
+      _RemoteLoaded(:final data) => switch (pick(data)) {
+        final s? => '${l10nNow.itemsN(s.count)} · ${_when(s.at)}',
+        null => l10nNow.backupNoneYet,
+      },
+    };
   }
 
   static String _when(DateTime t) {
@@ -1005,15 +1051,24 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   }
 
   /// 动作行在跑时的右侧值:进度或「处理中…」。
-  String? _busyValue(String tag) => _busy == tag
+  String? _busyValue(_BackupOp op) => _busyOp == op
       ? (_progress.isEmpty ? context.l10n.processing : _progress)
       : null;
 
   /// 云端任务那两行的右侧值。
-  String? _jobValue(CloudJobState job, String kind) {
-    if (_busy == '$kind-check') return _progress;
-    if (job.kind != kind) return null;
-    return job.progress.isEmpty ? context.l10n.processing : job.progress;
+  String? _jobValue(CloudJobState job, CloudJobKind kind) {
+    final checking = switch (kind) {
+      CloudJobKind.backup => false,
+      CloudJobKind.restore => _busyOp == _BackupOp.restoreCheck,
+      CloudJobKind.driveBackup => _busyOp == _BackupOp.driveBackupCheck,
+      CloudJobKind.driveRestore => _busyOp == _BackupOp.driveRestoreCheck,
+    };
+    if (checking) return _progress;
+    return switch (job) {
+      CloudJobRunning(kind: final k, :final progress) when k == kind =>
+        progress.isEmpty ? context.l10n.processing : progress,
+      CloudJobRunning() || CloudJobIdle() => null,
+    };
   }
 
   @override
@@ -1024,16 +1079,17 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     final job = ref.watch(cloudJobProvider);
     final driveEmail = ref.watch(googleDriveAuthProvider);
     ref.listen(cloudJobProvider, (prev, next) {
-      if (prev?.busy != true || next.busy) return;
-      _showJobResult(next);
-      if (prev!.kind!.startsWith('drive')) {
-        _loadDrive();
-      } else {
-        _loadTagCloud();
-        _loadVibeCloud();
+      if (prev case CloudJobRunning(:final kind) when !next.busy) {
+        _showJobResult(next);
+        if (kind.isDrive) {
+          _loadDrive();
+        } else {
+          _loadTagCloud();
+          _loadVibeCloud();
+        }
       }
     });
-    final idle = _busy == null && !job.busy;
+    final idle = _busyOp == null && !job.busy;
     return SettingsScaffold(
       appBar: AppBar(
         title: Text(
@@ -1053,23 +1109,23 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                 SettingsRow(
                   icon: Icons.lightbulb_outline,
                   title: context.l10n.inspirationLibrary,
-                  value: _cloudStatus(authed, _tagLoading, _tagCloud),
+                  value: _cloudStatus(authed, _tagSlot),
                 ),
                 SettingsRow(
                   icon: Icons.palette_outlined,
                   title: 'Vibe',
-                  value: _cloudStatus(authed, _vibeLoading, _vibeCloud),
+                  value: _cloudStatus(authed, _vibeSlot),
                 ),
                 SettingsRow(
                   icon: Icons.cloud_upload_outlined,
                   title: context.l10n.backupToCloud,
-                  value: _jobValue(job, 'backup'),
+                  value: _jobValue(job, CloudJobKind.backup),
                   onTap: idle ? _cloudBackup : null,
                 ),
                 SettingsRow(
                   icon: Icons.cloud_download_outlined,
                   title: context.l10n.restoreFromCloud,
-                  value: _jobValue(job, 'restore'),
+                  value: _jobValue(job, CloudJobKind.restore),
                   onTap: idle ? _cloudRestore : null,
                 ),
               ],
@@ -1087,7 +1143,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                     child: FilledButton.icon(
                       icon: const Icon(Icons.login),
                       label: Text(
-                        _busy == 'drive-connect'
+                        _busyOp == _BackupOp.driveConnect
                             ? context.l10n.backupConnecting
                             : context.l10n.signInGoogleDrive,
                       ),
@@ -1114,24 +1170,24 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                 SettingsRow(
                   icon: Icons.lightbulb_outline,
                   title: context.l10n.inspirationLibrary,
-                  value: _driveStatus(_drive?.tags),
+                  value: _driveStatus((d) => d.tags),
                 ),
                 SettingsRow(
                   icon: Icons.palette_outlined,
                   title: 'Vibe',
-                  value: _driveStatus(_drive?.vibes),
+                  value: _driveStatus((d) => d.vibes),
                 ),
               ],
               SettingsRow(
                 icon: Icons.cloud_upload_outlined,
                 title: l10nNow.desktopBackUpToGoogleDrive,
-                value: _jobValue(job, 'drive-backup'),
+                value: _jobValue(job, CloudJobKind.driveBackup),
                 onTap: idle ? _driveBackup : null,
               ),
               SettingsRow(
                 icon: Icons.cloud_download_outlined,
                 title: l10nNow.desktopRestoreFromGoogleDrive,
-                value: _jobValue(job, 'drive-restore'),
+                value: _jobValue(job, CloudJobKind.driveRestore),
                 onTap: idle ? _driveRestore : null,
               ),
               IconTheme.merge(
@@ -1202,7 +1258,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
               SettingsRow(
                 icon: Icons.folder_open_outlined,
                 title: context.l10n.selectBackupFile,
-                value: _busyValue('import'),
+                value: _busyValue(_BackupOp.importFile),
                 onTap: idle ? _importFile : null,
               ),
               if (ref.watch(desktopModeProvider))
@@ -1243,7 +1299,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
               SettingsRow(
                 icon: Icons.save_alt_outlined,
                 title: l10nNow.desktopExportToFile,
-                value: _busyValue('export'),
+                value: _busyValue(_BackupOp.exportFile),
                 onTap: idle ? _exportBackup : null,
               ),
             ],

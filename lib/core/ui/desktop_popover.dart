@@ -3,6 +3,27 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../theme/app_skin.dart';
+import '../theme/app_theme.dart';
+
+/// Opens a context menu at the pointer, including inside a nested navigator.
+Future<T?> showDesktopPointerMenu<T>(
+  BuildContext context,
+  Offset globalPosition, {
+  required List<PopupMenuEntry<T>> items,
+}) {
+  final overlay =
+      Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+  return showMenu<T>(
+    context: context,
+    position: RelativeRect.fromSize(
+      overlay.globalToLocal(globalPosition) & Size.zero,
+      overlay.size,
+    ),
+    items: items,
+  );
+}
+
 /// A compact desktop panel anchored to the control that opened it.
 /// Use the navigator's actual bounds: embedded panels override MediaQuery.size.
 Future<T?> showDesktopPopover<T>(
@@ -25,7 +46,7 @@ Future<T?> showDesktopPopover<T>(
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 140),
+    transitionDuration: Motion.of(context, const Duration(milliseconds: 140)),
     transitionBuilder: (context, animation, secondaryAnimation, child) =>
         FadeTransition(opacity: animation, child: child),
     pageBuilder: (context, animation, secondaryAnimation) => themes.wrap(
@@ -47,14 +68,16 @@ Future<T?> showDesktopPopover<T>(
             ),
             child: Material(
               key: const ValueKey('desktop-popover'),
-              elevation: 8,
-              shadowColor: Colors.black26,
-              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              elevation: AppElevation.overlayElevation(
+                context,
+                light: 5,
+                dark: 1,
+              ),
+              shadowColor: AppElevation.shadowColor(context),
+              color: context.overlayFill,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                side: BorderSide(color: context.overlayBorder),
               ),
               clipBehavior: Clip.antiAlias,
               child: Builder(builder: builder),

@@ -1,5 +1,6 @@
 import '../../../l10n/l10n.dart';
 import '../assistant_settings.dart' show ThinkLevel;
+import '../domain/agent_event.dart' show AgentFailure;
 import 'http_provider.dart';
 import 'llm_provider.dart';
 
@@ -7,13 +8,24 @@ import 'llm_provider.dart';
 /// 3 及以后给档位(`thinkingLevel`)。发错一种会被 400 拒掉,两种一起发也拒。
 enum GeminiThinking { budget, level }
 
-/// 按模型名认是哪一种。不带 gemini 字样的(中转挂的别家模型)按预算发。
+const _blockedFinishReasons = {
+  'SAFETY',
+  'PROHIBITED_CONTENT',
+  'RECITATION',
+  'MAX_TOKENS',
+  'BLOCKLIST',
+  'SPII',
+};
+
+/// 按模型名认是哪一种。仅 Gemini 3+ / latest / 代号系列走档位,其余按预算。
 GeminiThinking geminiThinkingOf(String model) {
   final m = model.trim().toLowerCase();
   if (RegExp(r'gemini-[12](?:[.\-]|$)').hasMatch(m)) {
     return GeminiThinking.budget;
   }
-  if (RegExp(r'gemini|argon|carbon|hydrogen').hasMatch(m)) {
+  if (RegExp(
+    r'gemini-(?:[3-9]|\d{2,})(?:[.\-]|$)|gemini-(?:flash|pro)-latest\b|\b(?:argon|carbon|hydrogen)\b',
+  ).hasMatch(m)) {
     return GeminiThinking.level;
   }
   return GeminiThinking.budget;
@@ -66,16 +78,17 @@ class GeminiProvider extends HttpLlmProvider {
         },
     ],
     'safetySettings': _safetySettings,
-    ...thinkFields(r.think),
+    ...thinkFields(r.think, maxOutputTokens: r.maxOutputTokens),
   };
 
   /// 3 及以后给档位,并且始终带 `includeThoughts` 让流里有思考摘要可显示;没有「关」,
   /// 落到 LOW;XHIGH 只有 Hydrogen 有。2.x 给预算,「关」是预算 0。
   @override
-  Map<String, dynamic> thinkFields(ThinkLevel level) {
+  Map<String, dynamic> thinkFields(ThinkLevel level, {int? maxOutputTokens}) {
     if (geminiThinkingOf(endpoint.model) == GeminiThinking.level) {
       return {
         'generationConfig': {
+          'maxOutputTokens': ?maxOutputTokens,
           'thinkingConfig': {
             'includeThoughts': true,
             if (level != ThinkLevel.auto)
@@ -90,19 +103,23 @@ class GeminiProvider extends HttpLlmProvider {
         },
       };
     }
-    if (level == ThinkLevel.auto) return const {};
+    if (level == ThinkLevel.auto && maxOutputTokens == null) return const {};
+    var budget = switch (level) {
+      ThinkLevel.off => 0,
+      ThinkLevel.low => 1024,
+      ThinkLevel.high => 16384,
+      ThinkLevel.ultra => 24576,
+      _ => 8192,
+    };
+    if (maxOutputTokens != null) budget = budget.clamp(0, maxOutputTokens ~/ 2);
     return {
       'generationConfig': {
-        'thinkingConfig': {
-          'thinkingBudget': switch (level) {
-            ThinkLevel.off => 0,
-            ThinkLevel.low => 1024,
-            ThinkLevel.high => 16384,
-            ThinkLevel.ultra => 24576,
-            _ => 8192,
+        'maxOutputTokens': ?maxOutputTokens,
+        if (level != ThinkLevel.auto)
+          'thinkingConfig': {
+            'thinkingBudget': budget,
+            if (level != ThinkLevel.off) 'includeThoughts': true,
           },
-          if (level != ThinkLevel.off) 'includeThoughts': true,
-        },
       },
     };
   }
@@ -116,6 +133,51 @@ class GeminiProvider extends HttpLlmProvider {
         l10nNow.thinkNoUltraModel,
       _ => null,
     };
+  }
+
+  @override
+  Map<String, dynamic> pingRequestBody(LlmRequest request) {
+    final body = requestBody(request, stream: false);
+    body.remove('generationConfig');
+    return body;
+  }
+
+  @override
+  AgentFailure? checkStreamIssue(Object? frame) => _checkIssue(frame);
+
+  @override
+  AgentFailure? checkResponseIssue(Object? body) => _checkIssue(body);
+
+  static AgentFailure? _checkIssue(Object? body) {
+    if (body is! Map) return null;
+    final pf = body['promptFeedback'];
+    if (pf is Map) {
+      final block = pf['blockReason']?.toString().trim() ?? '';
+      if (block.isNotEmpty && block != 'BLOCK_REASON_UNSPECIFIED') {
+        final msg = pf['blockReasonMessage']?.toString().trim() ?? '';
+        return AgentFailure(
+          msg.isNotEmpty
+              ? 'promptFeedback: $block ($msg)'
+              : 'promptFeedback: $block',
+        );
+      }
+    }
+    final cands = body['candidates'];
+    if (cands is List && cands.isNotEmpty) {
+      final first = cands.first;
+      if (first is Map) {
+        final reason = first['finishReason']?.toString().trim() ?? '';
+        if (_blockedFinishReasons.contains(reason)) {
+          final msg = first['finishMessage']?.toString().trim() ?? '';
+          return AgentFailure(
+            msg.isNotEmpty
+                ? 'finishReason: $reason ($msg)'
+                : 'finishReason: $reason',
+          );
+        }
+      }
+    }
+    return null;
   }
 
   /// `parts[]` 里 `thought` 为真的那几段算思考。
@@ -151,7 +213,8 @@ class GeminiProvider extends HttpLlmProvider {
     if (cands is! List || cands.isEmpty) return null;
     final first = cands.first;
     if (first is! Map) return null;
-    final parts = (first['content'] as Map?)?['parts'];
+    final content = first['content'];
+    final parts = content is Map ? content['parts'] : null;
     return parts is List ? parts : null;
   }
 

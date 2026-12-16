@@ -1,3 +1,5 @@
+import 'desktop_album_groups.dart';
+import '../../core/store/ui_prefs.dart';
 import '../generate/widgets/common.dart' show hintSnack;
 import '../../l10n/l10n.dart';
 import 'dart:math' as math;
@@ -224,14 +226,28 @@ class _DesktopGalleryBrowserState extends ConsumerState<DesktopGalleryBrowser>
           createdAt: byAlbumId[id]?.createdAt ?? 0,
         ),
     ];
+    final collapsed = ref.watch(
+      uiPrefsProvider.select((p) => p.collapsedAlbumGroups),
+    );
     final libraries = entries.where((entry) {
       if (isFixedGallery(entry.id)) return true;
+      final groupId = byAlbumId[entry.id]?.groupId;
+      if (terms.isEmpty && collapsed.contains(groupId)) return false;
       final timeMatch =
           _date.kind == GalleryDateKind.all ||
           dateHits.contains(entry.id) ||
           (summaries[entry.id]!.count == 0 &&
               _date.matches(entry.createdAt, now));
-      return timeMatch && searchMatch(normalizeSearchText(entry.name), terms);
+      return timeMatch &&
+          searchMatch(
+            normalizeSearchText(
+              [
+                entry.name,
+                if (groupId != null) albums.groupName(groupId),
+              ].join(' '),
+            ),
+            terms,
+          );
     }).toList();
     final byId = {for (final entry in libraries) entry.id: entry};
 
@@ -303,6 +319,9 @@ class _DesktopGalleryBrowserState extends ConsumerState<DesktopGalleryBrowser>
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
                           isDense: true,
+                          constraints: const BoxConstraints.tightFor(
+                            height: AppControlHeight.regular,
+                          ),
                           prefixIcon: const Icon(Icons.search, size: 18),
                           hintText: context.l10n.desktopSearchGalleries,
                           suffixIcon: _search.text.isEmpty
@@ -335,6 +354,12 @@ class _DesktopGalleryBrowserState extends ConsumerState<DesktopGalleryBrowser>
                         ),
                         const GalleryOutputFolderButton(),
                         GalleryToolbarButton(
+                          key: const ValueKey('desktop-gallery-create-group'),
+                          onPressed: () => editAlbumGroup(context),
+                          icon: Icons.create_new_folder_outlined,
+                          label: context.l10n.newAlbumGroup,
+                        ),
+                        GalleryToolbarButton(
                           key: const ValueKey('desktop-gallery-create'),
                           onPressed: _createAlbum,
                           icon: Icons.create_new_folder_outlined,
@@ -347,7 +372,11 @@ class _DesktopGalleryBrowserState extends ConsumerState<DesktopGalleryBrowser>
               ),
               const SizedBox(height: 16),
               const Divider(height: 1),
-              const SizedBox(height: 16),
+              if (albums.groups.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                DesktopAlbumGroups(data: albums),
+              ] else
+                const SizedBox(height: 16),
               Expanded(
                 child: libraries.isEmpty
                     ? Center(
@@ -368,9 +397,13 @@ class _DesktopGalleryBrowserState extends ConsumerState<DesktopGalleryBrowser>
                           key: ValueKey('desktop-library-card-${id ?? 'all'}'),
                           albumId: id,
                           title: byId[id]!.name,
-                          detail: context.l10n.desktopImageCount(
-                            summaries[id]!.count,
-                          ),
+                          detail: [
+                            context.l10n.desktopImageCount(
+                              summaries[id]!.count,
+                            ),
+                            if (byAlbumId[id]?.groupId case final group?)
+                              albums.groupName(group),
+                          ].join(' · '),
                           onTap: () => _open(id),
                           onSecondaryTapDown: (details) => _albumMenu.show(
                             context,
@@ -405,7 +438,7 @@ class _GalleryTile extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: context.scheme.surface,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       side: BorderSide(
         color: context.scheme.outlineVariant.withValues(alpha: .6),
       ),
@@ -423,6 +456,7 @@ class _GalleryTile extends StatelessWidget {
               child: AlbumCoverImage(
                 albumId: albumId,
                 fallbackFit: BoxFit.contain,
+                radius: AppRadius.inner(14, AppSpacing.sm),
               ),
             ),
             const SizedBox(height: 10),
@@ -456,7 +490,11 @@ class _GalleryTile extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               detail,
-              style: TextStyle(fontSize: 11, color: context.scheme.outline),
+              style: TextStyle(
+                fontSize: 11,
+                color: context.scheme.outline,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
             const SizedBox(height: 4),
           ],

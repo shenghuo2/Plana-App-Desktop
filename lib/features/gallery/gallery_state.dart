@@ -19,6 +19,7 @@ import 'albums/album_state.dart';
 import 'gallery_search.dart';
 import 'external_image_push.dart';
 import 'temporary_gallery_state.dart';
+import '../../core/store/ui_prefs.dart';
 import 'gallery_dates.dart';
 import 'models.dart';
 import '../../l10n/l10n.dart';
@@ -801,7 +802,11 @@ class GalleryNotifier extends Notifier<GalleryState> {
           for (final t in state.trash)
             if (want.contains(t.image.id) &&
                 (expiredAt == null ||
-                    galleryDaysSince(t.deletedAt, expiredAt) >= kTrashKeepDays))
+                    galleryRetentionExpired(
+                      t.deletedAt,
+                      ref.read(uiPrefsProvider).galleryTrashKeepDays,
+                      expiredAt,
+                    )))
               t.image,
         ];
         if (images.isEmpty) return <String>{};
@@ -828,9 +833,10 @@ class GalleryNotifier extends Notifier<GalleryState> {
   Future<void> purgeExpiredTrash({DateTime? now}) async {
     if (!ref.mounted) return;
     final when = now ?? DateTime.now();
+    final days = ref.read(uiPrefsProvider).galleryTrashKeepDays;
     final ids = [
       for (final t in state.trash)
-        if (galleryDaysSince(t.deletedAt, when) >= kTrashKeepDays) t.image.id,
+        if (galleryRetentionExpired(t.deletedAt, days, when)) t.image.id,
     ];
     if (ids.isEmpty) return;
     try {

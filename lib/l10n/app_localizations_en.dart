@@ -427,6 +427,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collapsePromptOption => 'Collapsible prompt cards';
 
   @override
+  String get compactSizePresets => 'Compact size presets';
+
+  @override
+  String get compactSizePresetsHint =>
+      'Use two columns of compact cards in Choose Aspect Ratio → Mine. Turn off for the classic three-column layout.';
+
+  @override
   String get collapsePromptOptionHint =>
       'Allow the main, section and character prompt cards to collapse.';
 
@@ -534,6 +541,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get saveChatLogHint =>
       'Save requests and replies from this conversation.';
+
+  @override
+  String get autoDisablePreviousSection => 'Disable the previous AI section';
+
+  @override
+  String get autoDisablePreviousSectionHint =>
+      'When creating a new section, turn off the previous AI-created section without deleting its contents.';
 
   @override
   String get allowAiNegative => 'Allow AI to edit the negative prompt';
@@ -1578,6 +1592,72 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get planLocalNotesHint =>
       'Enter the workspace type and plan shown in ChatGPT. These labels are saved on this device.';
+
+  @override
+  String get planQuotaLink => 'Link Codex usage';
+
+  @override
+  String planQuotaConfirm(String name) {
+    return 'Link this Codex workspace to “$name” in Plana?';
+  }
+
+  @override
+  String get planQuotaUnlink => 'Unlink Codex usage';
+
+  @override
+  String get planQuotaWeekly => 'Weekly';
+
+  @override
+  String get planQuotaBalance => 'Current plan balance';
+
+  @override
+  String get planQuotaRefresh => 'Refresh usage';
+
+  @override
+  String get planQuotaFiveHours => '5-hour';
+
+  @override
+  String planQuotaRemaining(String window, String percent) {
+    return '$window: $percent left';
+  }
+
+  @override
+  String planQuotaResetsIn(String duration) {
+    return 'resets in $duration';
+  }
+
+  @override
+  String planQuotaDaysHours(int days, int hours) {
+    return '${days}d ${hours}h';
+  }
+
+  @override
+  String planQuotaHoursMinutes(int hours, int minutes) {
+    return '${hours}h ${minutes}m';
+  }
+
+  @override
+  String get planQuotaResetPending => 'Awaiting updated quota';
+
+  @override
+  String get planQuotaNotInstalled => 'Codex wasn’t found on this device';
+
+  @override
+  String get planQuotaSignedOut => 'Sign in to ChatGPT in Codex on this device';
+
+  @override
+  String get planQuotaUnverified =>
+      'Codex didn’t return a verifiable workspace ID';
+
+  @override
+  String get planQuotaWrongWorkspace =>
+      'The Codex account or workspace doesn’t match';
+
+  @override
+  String get planQuotaUnavailable => 'Codex usage is currently unavailable';
+
+  @override
+  String get planQuotaOpenWeb => 'View Codex usage online';
 
   @override
   String get catalogUnknown => 'Unclassified · select to assign this use';
@@ -3161,6 +3241,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transparentBg => 'Transparent Background';
 
   @override
+  String get transparentBgHint =>
+      'Add transparent background to the request without editing your prompt. Manually entered tags still apply when off.';
+
+  @override
   String get yes => 'Yes';
 
   @override
@@ -4366,6 +4450,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get userManual => 'User Manual';
+
+  @override
+  String get windowsChangelog => 'Release notes';
 
   @override
   String get reviewGuide => 'View the Guide Again';
@@ -8331,7 +8418,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopCreationControls => 'Creation settings';
 
   @override
-  String get desktopRightPanelTabs => 'Assistant · Ideas · Codex';
+  String get desktopRightPanelTabs =>
+      'Assistant · Ideas · Codex · Idea Workshop';
+
+  @override
+  String get desktopWorkshop => 'Idea Workshop';
 
   @override
   String get desktopImagesAndHistory => 'Images and history';
@@ -10671,6 +10762,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get savedEndpoints => 'Saved endpoints';
 
   @override
+  String get endpointBalanceView => 'View balance';
+
+  @override
+  String get endpointBalanceBilling =>
+      'View balance on the provider’s billing page';
+
+  @override
+  String get endpointBalanceRefresh => 'Refresh balance';
+
+  @override
+  String get endpointBalanceUnavailable => 'Unavailable';
+
+  @override
+  String get endpointBalanceKeyRemaining => 'Key left';
+
+  @override
+  String get endpointBalanceKeyUncapped => 'No key cap';
+
+  @override
+  String get endpointBalanceChecked => 'Last updated';
+
+  @override
   String get endpointService => 'Provider';
 
   @override
@@ -12924,4 +13037,141 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get createUpscaleMinimum =>
       'Upscaling requires an image at least 16 × 16 pixels.';
+
+  @override
+  String get preferSameOutfit => 'Prefer same outfit';
+
+  @override
+  String get cantReachUpdateServer =>
+      'Can\'t reach the server; check your network and try again';
+
+  @override
+  String get newAlbumGroup => 'New group';
+
+  @override
+  String get renameAlbumGroup => 'Rename group';
+
+  @override
+  String get albumGroupName => 'Group name';
+
+  @override
+  String get albumGroupNameInvalid => 'Enter a group name (1–40 characters)';
+
+  @override
+  String get albumGroupNameExists => 'A group with this name already exists';
+
+  @override
+  String get albumGroupDeleted => 'Group was deleted';
+
+  @override
+  String get ungroupedAlbums => 'Ungrouped';
+
+  @override
+  String get albumGroup => 'Group';
+
+  @override
+  String get moveToGroup => 'Move to group';
+
+  @override
+  String get removeFromGroup => 'Remove from group';
+
+  @override
+  String ungroupQ(String name) {
+    return 'Ungroup \"$name\"?';
+  }
+
+  @override
+  String get ungroupBody =>
+      'Only removes the group. Albums and images inside are kept.';
+
+  @override
+  String get ungroupAction => 'Ungroup';
+
+  @override
+  String groupUngrouped(String name) {
+    return 'Ungrouped \"$name\"';
+  }
+
+  @override
+  String movedAlbumsToGroup(int n, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Moved $n albums to \"$name\"',
+      one: 'Moved 1 album to \"$name\"',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String removedAlbumsFromGroup(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Removed $n albums from group',
+      one: 'Removed 1 album from group',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String albumsAlreadyInGroup(String name) {
+    return 'Already in \"$name\"';
+  }
+
+  @override
+  String get albumsAlreadyUngrouped => 'Already ungrouped';
+
+  @override
+  String get noAlbumsInGroup => 'No albums';
+
+  @override
+  String get newAlbumInGroup => 'New album in this group';
+
+  @override
+  String get moveUp => 'Move up';
+
+  @override
+  String get moveDown => 'Move down';
+
+  @override
+  String get assistantQueueFull => 'Message or attachment queue is full';
+
+  @override
+  String modelCharCapTruncated(int cap, int dropped) {
+    return 'Current model supports up to $cap characters; trimmed $dropped';
+  }
+
+  @override
+  String get trashRetention => 'Trash retention';
+
+  @override
+  String get trashRetentionHint =>
+      'Items in Trash are permanently deleted after this period.';
+
+  @override
+  String daysN(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get neverAutoClean => 'Never';
+
+  @override
+  String get savePublicWithTag => 'Save with tag';
+
+  @override
+  String get showTagWiki => 'Examples and Wiki';
+
+  @override
+  String get randomWorkCharacter => 'Random character';
+
+  @override
+  String get sortAlbumGroups => 'Sort groups';
 }

@@ -1832,7 +1832,12 @@ class _GalleryGridSheetState extends ConsumerState<_GalleryGridSheet>
   Future<void> _deletePicked() async {
     final ids = _picked.toList();
     if (ids.isEmpty) return;
-    if (!await confirmGalleryBatchDelete(context, ids.length) || !mounted) {
+    if (!await confirmGalleryBatchDelete(
+          context,
+          ids.length,
+          retention: ref.read(uiPrefsProvider).galleryTrashKeepDays,
+        ) ||
+        !mounted) {
       return;
     }
     await ref.read(galleryProvider.notifier).deleteResults(ids);

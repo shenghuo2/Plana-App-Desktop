@@ -21,10 +21,13 @@ import 'atomic_file.dart';
 /// 接口刻意与 `FlutterSecureStorage` 对齐(`read` / `write` / `delete` 同名同参),
 /// 各设置模块只需换一个 provider,其余代码一行不动。
 class PrefsStore {
-  PrefsStore._(this._file, this._map, {this.onSaveError});
+  PrefsStore._(this._file, this._map, {this.onSaveError, this.loadError});
+  final Object? loadError;
+  bool get loadFailed => loadError != null;
   final void Function(Object)? onSaveError;
   bool _dirty = false;
   Object? _error;
+  Future<void> Function()? _finishMigration;
 
   final File _file;
   Directory get supportDirectory => _file.parent;
@@ -83,38 +86,42 @@ class PrefsStore {
     Future<void> Function(String key)? legacyDelete,
   }) async {
     final file = File('${supportRoot.path}/settings.json');
-    final store = PrefsStore._(
-      file,
-      await _load(file),
-      onSaveError: onSaveError,
-    );
-    await store._migrateFromSecure(
-      legacyRead ?? ((k) => kSecureStorage.read(key: k)),
-      legacyDelete ?? ((k) => kSecureStorage.delete(key: k)),
-    );
+    final store = await _openRaw(file, onSaveError: onSaveError);
+    if (!store.loadFailed) {
+      await store._migrateFromSecure(
+        legacyRead ?? ((k) => kSecureStorage.read(key: k)),
+        legacyDelete ?? ((k) => kSecureStorage.delete(key: k)),
+      );
+    }
     return store;
   }
 
   /// 只读写 [file] 这一份,不做迁移 —— 凭据改存文件时用(见 `CredentialStore`)。
-  static Future<PrefsStore> openFile(File file) async =>
-      PrefsStore._(file, await _load(file));
+  static Future<PrefsStore> openFile(File file) async => _openRaw(file);
 
-  static Future<Map<String, String>> _load(File file) async {
+  static Future<PrefsStore> _openRaw(
+    File file, {
+    void Function(Object)? onSaveError,
+  }) async {
     final map = <String, String>{};
     try {
       if (await file.exists()) {
         final j = jsonDecode(await file.readAsString());
-        if (j is Map) {
-          for (final e in j.entries) {
-            final k = e.key, v = e.value;
-            if (k is String && v is String) map[k] = v;
+        if (j is! Map) throw const FormatException('Invalid settings file');
+        for (final e in j.entries) {
+          final k = e.key, v = e.value;
+          if (k is! String || v is! String) {
+            throw const FormatException('Invalid settings entry');
           }
+          map[k] = v;
         }
       }
     } catch (e) {
-      logd('[prefs] 载入失败(按空表起步): $e');
+      // Leave the original intact, including on temporary read failures.
+      logd('[prefs] 设置读取失败，本次使用临时设置');
+      return PrefsStore._(file, {}, onSaveError: onSaveError, loadError: e);
     }
-    return map;
+    return PrefsStore._(file, map, onSaveError: onSaveError);
   }
 
   /// 一次性迁移:本地没有、secure storage 里有 → 搬过来,并从 secure storage 删掉。
@@ -126,7 +133,7 @@ class PrefsStore {
     Future<void> Function(String key) legacyDelete,
   ) async {
     if (_map[migratedKey] == '1') return;
-    var moved = 0;
+    final moved = <String>[];
     var hadError = false;
     for (final k in migrateKeys) {
       if (_map.containsKey(k)) continue; // 已迁过
@@ -134,21 +141,28 @@ class PrefsStore {
         final v = await legacyRead(k);
         if (v == null || v.isEmpty) continue;
         _map[k] = v;
-        moved++;
-        await legacyDelete(k);
+        moved.add(k);
       } catch (_) {
         // Retry failed keys on next launch instead of marking migration complete.
         hadError = true;
       }
     }
-    if (!hadError) {
-      _map[migratedKey] = '1';
-      await _flush();
-      if (moved > 0) {
-        logd('[prefs] 已从 secure storage 迁出 $moved 项设置');
-      }
-    } else if (moved > 0) {
-      logd('[prefs] 已从 secure storage 迁出 $moved 项设置');
+    if (!hadError) _map[migratedKey] = '1';
+    if (moved.isNotEmpty) {
+      _finishMigration = () async {
+        for (final key in moved.toList()) {
+          try {
+            await legacyDelete(key);
+            moved.remove(key);
+          } catch (_) {
+            // The new copy is durable. Retry old-copy cleanup on a later save.
+          }
+        }
+        if (moved.isEmpty) _finishMigration = null;
+      };
+      logd('[prefs] 已从 secure storage 迁出 ${moved.length} 项设置');
+    }
+    if (!hadError || moved.isNotEmpty) {
       await _flush();
     }
   }
@@ -201,9 +215,11 @@ class PrefsStore {
     _dirty = true;
     return _chain = _chain.then((_) async {
       try {
+        if (loadError case final error?) throw error;
         await writeStringAtomic(_file, jsonEncode(_map));
         _dirty = false;
         _error = null;
+        await _finishMigration?.call();
       } catch (e) {
         _error = e;
         _dirty = true;

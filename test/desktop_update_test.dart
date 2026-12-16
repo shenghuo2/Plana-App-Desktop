@@ -10,6 +10,8 @@ import 'package:plana_app/core/desktop_edition.dart';
 import 'package:plana_app/core/store/app_stores.dart';
 import 'package:plana_app/core/store/prefs_store.dart';
 import 'package:plana_app/features/update/desktop_update.dart';
+import 'package:plana_app/features/update/macos_update_controller.dart';
+import 'package:plana_app/features/update/macos_update_service.dart';
 import 'package:plana_app/features/update/update_service.dart';
 
 const _release = GithubRelease(
@@ -160,5 +162,33 @@ void main() {
     c.dispose();
     pending.complete(_release);
     expect((await checking).hasUpdate, isTrue);
+  });
+
+  test('MacOSUpdateState 密封态约束下载和就绪不变量', () {
+    const idle = MacOSUpdateIdle(message: '上次更新已完成');
+    expect(idle.busy, isFalse);
+    expect(idle.downloaded, isNull);
+    expect(idle.stage, MacOSUpdateStage.idle);
+
+    const downloading = MacOSUpdateDownloading(received: 50, total: 100);
+    expect(downloading.busy, isTrue);
+    expect(downloading.percent, 50);
+    expect(downloading.downloaded, isNull);
+
+    final ready = MacOSUpdateReady(
+      DownloadedMacOSUpdate(
+        file: File('${root.path}/Plana.dmg'),
+        release: _release,
+        asset: _release.assets.first,
+        sha256: 'abc',
+      ),
+    );
+    expect(ready.busy, isFalse);
+    expect(ready.stage, MacOSUpdateStage.ready);
+    expect(ready.downloaded.release.tag, _release.tag);
+
+    final installing = MacOSUpdateInstalling(ready.downloaded);
+    expect(installing.busy, isTrue);
+    expect(installing.stage, MacOSUpdateStage.installing);
   });
 }

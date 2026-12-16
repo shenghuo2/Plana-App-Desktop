@@ -127,6 +127,7 @@ class PromptSection {
     this.foldLinks = const [],
     this.enabled = true,
     this.artist = false,
+    this.lastAiSection = false,
     this.sources = const [],
   });
 
@@ -139,6 +140,7 @@ class PromptSection {
       negativeRaw = '',
       foldLinks = const [],
       sources = const [],
+      lastAiSection = false,
       artist = false;
 
   final String id;
@@ -158,6 +160,9 @@ class PromptSection {
   /// 「画风」而不是「分区 N」。
   final bool artist;
 
+  /// 本画布最后一次由 AI 通过「新建分区」创建的分区，跟随分区改名和排序。
+  final bool lastAiSection;
+
   /// 这一格来自的灵感库条目 id(合并过的格子有几个);图库按角色 / 画风归类认它。
   final List<String> sources;
 
@@ -172,6 +177,7 @@ class PromptSection {
     List<PromptFoldLink>? foldLinks,
     bool? enabled,
     List<String>? sources,
+    bool? lastAiSection,
   }) => PromptSection(
     id: id,
     name: name ?? this.name,
@@ -192,6 +198,7 @@ class PromptSection {
     ),
     enabled: enabled ?? this.enabled,
     artist: artist,
+    lastAiSection: lastAiSection ?? this.lastAiSection,
     sources: sources ?? this.sources,
   );
 }
@@ -311,9 +318,7 @@ class CharRefItem {
     name: name,
     enabled: enabled ?? this.enabled,
     mode: mode ?? this.mode,
-    preferSameOutfit:
-        preferSameOutfit ??
-        (mode == null || mode == this.mode ? this.preferSameOutfit : null),
+    preferSameOutfit: preferSameOutfit ?? this.preferSameOutfit,
     strength: strength ?? this.strength,
     infoExtracted: infoExtracted ?? this.infoExtracted,
     image: image,
@@ -1083,6 +1088,7 @@ class GenParams {
     this.steps = 28,
     this.cfg = 5.0,
     this.varietyPlus = false,
+    this.transparentBackground = false,
     this.sampler = 'Euler Ancestral',
     this.noiseSchedule = 'karras',
     this.seed = '',
@@ -1114,6 +1120,7 @@ class GenParams {
   final int steps;
   final double cfg;
   final bool varietyPlus;
+  final bool transparentBackground;
   final String sampler;
   final String noiseSchedule;
   final String seed;
@@ -1273,6 +1280,7 @@ class GenParams {
     int? steps,
     double? cfg,
     bool? varietyPlus,
+    bool? transparentBackground,
     String? sampler,
     String? noiseSchedule,
     String? seed,
@@ -1300,6 +1308,8 @@ class GenParams {
       steps: steps ?? this.steps,
       cfg: cfg ?? this.cfg,
       varietyPlus: varietyPlus ?? this.varietyPlus,
+      transparentBackground:
+          transparentBackground ?? this.transparentBackground,
       sampler: sampler ?? this.sampler,
       noiseSchedule: noiseSchedule ?? this.noiseSchedule,
       seed: seed ?? this.seed,

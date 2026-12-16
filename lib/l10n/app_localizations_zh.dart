@@ -399,6 +399,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get collapsePromptOption => '提示词卡片折叠';
 
   @override
+  String get compactSizePresets => '紧凑比例预设';
+
+  @override
+  String get compactSizePresetsHint => '在「选择比例 → 我的」使用双列横卡。关闭时使用经典三列大卡。';
+
+  @override
   String get collapsePromptOptionHint => '允许折叠主体、分区和角色提示词，关闭后卡片始终展开';
 
   @override
@@ -494,6 +500,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get saveChatLogHint => '保存当前对话的请求与回复';
+
+  @override
+  String get autoDisablePreviousSection => '自动停用上一分区';
+
+  @override
+  String get autoDisablePreviousSectionHint => '使用「新建分区」时，停用上一个由 AI 新建的分区，保留内容';
 
   @override
   String get allowAiNegative => '允许 AI 修改负面提示词';
@@ -1474,6 +1486,70 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get planLocalNotesHint => '请按 ChatGPT 中显示的工作区类型和订阅等级填写。标注仅保存在此设备。';
+
+  @override
+  String get planQuotaLink => '关联 Codex 额度';
+
+  @override
+  String planQuotaConfirm(String name) {
+    return '将下面的 Codex 工作区关联到 Plana 的「$name」？';
+  }
+
+  @override
+  String get planQuotaUnlink => '取消额度关联';
+
+  @override
+  String get planQuotaWeekly => '周额度';
+
+  @override
+  String get planQuotaBalance => '当前套餐余量';
+
+  @override
+  String get planQuotaRefresh => '刷新用量';
+
+  @override
+  String get planQuotaFiveHours => '5 小时额度';
+
+  @override
+  String planQuotaRemaining(String window, String percent) {
+    return '$window剩余 $percent';
+  }
+
+  @override
+  String planQuotaResetsIn(String duration) {
+    return '$duration后重置';
+  }
+
+  @override
+  String planQuotaDaysHours(int days, int hours) {
+    return '$days 天 $hours 小时';
+  }
+
+  @override
+  String planQuotaHoursMinutes(int hours, int minutes) {
+    return '$hours 小时 $minutes 分钟';
+  }
+
+  @override
+  String get planQuotaResetPending => '等待额度更新';
+
+  @override
+  String get planQuotaNotInstalled => '未找到本机 Codex';
+
+  @override
+  String get planQuotaSignedOut => '请先在本机 Codex 登录 ChatGPT';
+
+  @override
+  String get planQuotaUnverified => 'Codex 未提供可核对的工作区标识';
+
+  @override
+  String get planQuotaWrongWorkspace => '本机 Codex 的账号或工作区不匹配';
+
+  @override
+  String get planQuotaUnavailable => '暂时无法读取 Codex 额度';
+
+  @override
+  String get planQuotaOpenWeb => '查看官方额度页';
 
   @override
   String get catalogUnknown => '未分类 · 勾选以指定用途';
@@ -2959,6 +3035,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get transparentBg => '透明背景';
 
   @override
+  String get transparentBgHint =>
+      '生成时自动添加 transparent background，不改动编辑器。关闭后手写的标签仍然生效。';
+
+  @override
   String get yes => '是';
 
   @override
@@ -4044,6 +4124,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get userManual => '使用手册';
+
+  @override
+  String get windowsChangelog => '更新日志';
 
   @override
   String get reviewGuide => '重新查看引导';
@@ -7698,7 +7781,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopCreationControls => '创作参数';
 
   @override
-  String get desktopRightPanelTabs => '助手 · 灵感 · 法典';
+  String get desktopRightPanelTabs => '助手 · 灵感 · 法典 · 灵感工坊';
+
+  @override
+  String get desktopWorkshop => '灵感工坊';
 
   @override
   String get desktopImagesAndHistory => '图片与历史';
@@ -9919,6 +10005,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get savedEndpoints => '已保存的接口';
 
   @override
+  String get endpointBalanceView => '查看余额';
+
+  @override
+  String get endpointBalanceBilling => '在官方账单页查看余额';
+
+  @override
+  String get endpointBalanceRefresh => '刷新余额';
+
+  @override
+  String get endpointBalanceUnavailable => '暂不可用';
+
+  @override
+  String get endpointBalanceKeyRemaining => 'Key 剩余';
+
+  @override
+  String get endpointBalanceKeyUncapped => 'Key 未设限';
+
+  @override
+  String get endpointBalanceChecked => '上次刷新';
+
+  @override
   String get endpointService => '服务商';
 
   @override
@@ -11951,4 +12058,120 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get createUpscaleMinimum => '超分辨率需要图片宽高均不少于 16 像素';
+
+  @override
+  String get preferSameOutfit => '同时参考服装';
+
+  @override
+  String get cantReachUpdateServer => '连不上服务器,请检查网络后重试';
+
+  @override
+  String get newAlbumGroup => '新建分组';
+
+  @override
+  String get renameAlbumGroup => '重命名分组';
+
+  @override
+  String get albumGroupName => '分组名称';
+
+  @override
+  String get albumGroupNameInvalid => '请输入 1–40 个字符的分组名称';
+
+  @override
+  String get albumGroupNameExists => '这个分组名称已存在';
+
+  @override
+  String get albumGroupDeleted => '分组已被删除';
+
+  @override
+  String get ungroupedAlbums => '未分组';
+
+  @override
+  String get albumGroup => '分组';
+
+  @override
+  String get moveToGroup => '移至分组';
+
+  @override
+  String get removeFromGroup => '移出分组';
+
+  @override
+  String ungroupQ(String name) {
+    return '解散「$name」？';
+  }
+
+  @override
+  String get ungroupBody => '只解散分组，里面的相册和图片都会保留。';
+
+  @override
+  String get ungroupAction => '解散分组';
+
+  @override
+  String groupUngrouped(String name) {
+    return '已解散「$name」';
+  }
+
+  @override
+  String movedAlbumsToGroup(int n, String name) {
+    return '已将 $n 个相册移至「$name」';
+  }
+
+  @override
+  String removedAlbumsFromGroup(int n) {
+    return '已将 $n 个相册移出分组';
+  }
+
+  @override
+  String albumsAlreadyInGroup(String name) {
+    return '所选相册已在「$name」';
+  }
+
+  @override
+  String get albumsAlreadyUngrouped => '所选相册尚未分组';
+
+  @override
+  String get noAlbumsInGroup => '暂无相册';
+
+  @override
+  String get newAlbumInGroup => '在此分组新建相册';
+
+  @override
+  String get moveUp => '上移';
+
+  @override
+  String get moveDown => '下移';
+
+  @override
+  String get assistantQueueFull => '排队消息或附图已达上限';
+
+  @override
+  String modelCharCapTruncated(int cap, int dropped) {
+    return '当前模型最多支持 $cap 个角色，已截断 $dropped 个';
+  }
+
+  @override
+  String get trashRetention => '回收站保留时长';
+
+  @override
+  String get trashRetentionHint => '图片移入回收站后，超过所选时长将被彻底删除。';
+
+  @override
+  String daysN(int n) {
+    return '$n 天';
+  }
+
+  @override
+  String get neverAutoClean => '不自动清理';
+
+  @override
+  String get savePublicWithTag => '收藏并打标签';
+
+  @override
+  String get showTagWiki => '示例图与 Wiki';
+
+  @override
+  String get randomWorkCharacter => '随机角色';
+
+  @override
+  String get sortAlbumGroups => '分组排序';
 }

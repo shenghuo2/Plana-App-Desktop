@@ -57,7 +57,7 @@ class SettingRow extends StatelessWidget {
     return InkWell(
       onTap: enabled ? () => _flip(!value) : null,
       child: AnimatedOpacity(
-        duration: Motion.fast,
+        duration: Motion.of(context, Motion.fast),
         opacity: enabled ? 1 : .42,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 14, 8),
@@ -161,7 +161,7 @@ class SettingChoiceRow<T> extends StatelessWidget {
     return InkWell(
       onTap: enabled ? () => _open(context) : null,
       child: AnimatedOpacity(
-        duration: Motion.fast,
+        duration: Motion.of(context, Motion.fast),
         opacity: enabled ? 1 : .42,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 14, 8),
@@ -240,7 +240,7 @@ class SettingStepperRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.scheme;
     return AnimatedOpacity(
-      duration: Motion.fast,
+      duration: Motion.of(context, Motion.fast),
       opacity: enabled ? 1 : .42,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 10, 16, 10),

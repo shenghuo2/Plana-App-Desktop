@@ -138,13 +138,13 @@ class LibrarySelectionDock extends StatelessWidget {
         alignment: Alignment.bottomCenter,
         heightFactor: 1,
         child: Material(
-          elevation: 5,
-          shadowColor: theme.colorScheme.shadow.withValues(alpha: .24),
-          color: theme.colorScheme.surfaceContainerLowest,
+          elevation: AppElevation.overlayElevation(context, light: 4, dark: 1),
+          shadowColor: AppElevation.shadowColor(context),
+          color: context.overlayFill,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-            side: BorderSide(color: theme.colorScheme.outlineVariant),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            side: BorderSide(color: context.overlayBorder),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -156,7 +156,7 @@ class LibrarySelectionDock extends StatelessWidget {
               children: [
                 Text(
                   context.l10n.selectedItems(count),
-                  style: theme.textTheme.labelLarge,
+                  style: theme.textTheme.labelLarge?.tabularNums,
                 ),
                 const SizedBox(height: 16, child: VerticalDivider(width: 10)),
                 OutlinedButton(

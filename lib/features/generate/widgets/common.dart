@@ -120,7 +120,7 @@ class CountBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
-      duration: Motion.fast,
+      duration: Motion.of(context, Motion.fast),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
       decoration: BoxDecoration(
         color: error
@@ -130,12 +130,14 @@ class CountBadge extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: context.texts.labelSmall!.copyWith(
-          color: error
-              ? context.scheme.onErrorContainer
-              : context.scheme.onTertiaryContainer,
-          fontWeight: FontWeight.w700,
-        ),
+        style: context.texts.labelSmall!
+            .copyWith(
+              color: error
+                  ? context.scheme.onErrorContainer
+                  : context.scheme.onTertiaryContainer,
+              fontWeight: FontWeight.w700,
+            )
+            .tabularNums,
       ),
     );
   }
@@ -585,6 +587,7 @@ class RefThumb extends StatelessWidget {
     required this.onTap,
     this.onTapUp,
     this.onTapCancel,
+    this.semanticLabel,
     this.enabled = true,
     this.width = 60,
     this.height = 60,
@@ -598,6 +601,7 @@ class RefThumb extends StatelessWidget {
   /// double-click preview. Replaces onTap without delaying the first click.
   final GestureTapUpCallback? onTapUp;
   final GestureTapCancelCallback? onTapCancel;
+  final String? semanticLabel;
   final bool enabled;
   final double width;
   final double height;
@@ -612,7 +616,7 @@ class RefThumb extends StatelessWidget {
       onTapUp: onTapUp,
       onTapCancel: onTapCancel,
       child: AnimatedContainer(
-        duration: Motion.fast,
+        duration: Motion.of(context, Motion.fast),
         curve: Motion.standard,
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
@@ -625,7 +629,7 @@ class RefThumb extends StatelessWidget {
         child: Stack(
           children: [
             AnimatedOpacity(
-              duration: Motion.fast,
+              duration: Motion.of(context, Motion.fast),
               opacity: enabled ? 1 : .35,
               child: StripeThumb(
                 width: width,
@@ -650,12 +654,21 @@ class RefThumb extends StatelessWidget {
         ),
       ),
     );
-    return onTapUp == null
+    final content = onTapUp == null
         ? thumb
         : Tooltip(
             message: l10nNow.desktopDoubleClickToEnlarge,
+            excludeFromSemantics: semanticLabel != null,
             child: MouseRegion(cursor: SystemMouseCursors.zoomIn, child: thumb),
           );
+    if (semanticLabel == null) return content;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label:
+          '$semanticLabel · ${enabled ? context.l10n.inUse : context.l10n.notEnabled}',
+      child: content,
+    );
   }
 }
 
@@ -1003,7 +1016,11 @@ OverlayEntry? _activeToast;
 void _removeActiveToast() {
   final e = _activeToast;
   _activeToast = null;
-  if (e != null && e.mounted) e.remove();
+  // An inserted entry can still be waiting for its first frame. Conversely,
+  // mounted can stay true for the entire frame after remove().
+  e
+    ?..remove()
+    ..dispose();
 }
 
 /// 默认在顶部居中显示。传入 [atBottom] 可在底部显示同款短条。
@@ -1021,8 +1038,7 @@ void hintSnack(
   _removeActiveToast();
   late final OverlayEntry entry;
   void done() {
-    if (identical(_activeToast, entry)) _activeToast = null;
-    if (entry.mounted) entry.remove();
+    if (identical(_activeToast, entry)) _removeActiveToast();
   }
 
   entry = OverlayEntry(
@@ -1036,8 +1052,8 @@ void hintSnack(
       onDismissed: done,
     ),
   );
-  _activeToast = entry;
   overlay.insert(entry);
+  _activeToast = entry;
 }
 
 class _HintToast extends StatefulWidget {
@@ -1075,8 +1091,19 @@ class _HintToastState extends State<_HintToast>
   @override
   void initState() {
     super.initState();
-    _c.forward();
     _timer = Timer(widget.duration, _close);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_c.isCompleted && !_closing) {
+      if (Motion.reduced(context)) {
+        _c.value = 1;
+      } else {
+        _c.forward();
+      }
+    }
   }
 
   /// 收场动画后移除 overlay;被新提示强拆(dispose)时由调用侧兜底。
@@ -1084,6 +1111,10 @@ class _HintToastState extends State<_HintToast>
     if (_closing || !mounted) return;
     _closing = true;
     _timer?.cancel();
+    if (Motion.reduced(context)) {
+      widget.onDismissed();
+      return;
+    }
     _c.reverse().whenCompleteOrCancel(widget.onDismissed);
   }
 
@@ -1122,9 +1153,13 @@ class _HintToastState extends State<_HintToast>
           child: Center(
             child: Material(
               color: scheme.inverseSurface,
-              elevation: 6,
-              shadowColor: scheme.shadow,
-              borderRadius: BorderRadius.circular(16),
+              elevation: AppElevation.overlayElevation(
+                context,
+                light: 4,
+                dark: 1,
+              ),
+              shadowColor: AppElevation.shadowColor(context),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: _close,

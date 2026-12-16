@@ -7,11 +7,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Future<void> loadDesktopCaptureFonts() async {
-  final fontDirectory = Platform.environment['PLANA_DESKTOP_CAPTURE_FONT_DIR'];
-  if (Platform.environment['PLANA_DESKTOP_CAPTURE'] != '1' ||
-      (!Platform.isWindows && fontDirectory == null)) {
-    return;
+  if (Platform.environment['PLANA_DESKTOP_CAPTURE'] == '1') {
+    await loadDesktopFonts();
   }
+}
+
+Future<void> loadDesktopFonts() async {
+  final fontDirectory = Platform.environment['PLANA_DESKTOP_CAPTURE_FONT_DIR'];
+  if (!Platform.isWindows && fontDirectory == null) return;
   for (final font in [
     ('Microsoft YaHei', r'C:\Windows\Fonts\msyh.ttc'),
     ('monospace', r'C:\Windows\Fonts\consola.ttf'),

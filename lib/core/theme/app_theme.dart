@@ -7,6 +7,7 @@ import '../ui/slide_back_transitions.dart';
 import 'app_skin.dart';
 import 'theme_palette.dart';
 
+export 'design_tokens.dart';
 export 'theme_palette.dart' show FloatAccent, floatAccents, kFloatBlue;
 
 /// 全局主题。当前阶段使用 M3 默认配色(基准种子色),
@@ -466,8 +467,15 @@ final compactSliderTheme = SliderThemeData(
 abstract final class Motion {
   static const Duration quick = Durations.short2; // 100ms(离场/关闭收得快)
   static const Duration fast = Durations.short4; // 200ms
+  static const Duration standardDuration = Duration(milliseconds: 250);
   static const Duration medium = Durations.medium2; // 300ms
   static const Duration slow = Durations.medium4; // 400ms
   static const Curve emphasized = Easing.emphasizedDecelerate;
   static const Curve standard = Easing.standard;
+
+  static bool reduced(BuildContext context) =>
+      MediaQuery.disableAnimationsOf(context);
+
+  static Duration of(BuildContext context, Duration duration) =>
+      reduced(context) ? Duration.zero : duration;
 }

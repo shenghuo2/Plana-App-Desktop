@@ -227,101 +227,104 @@ class _TokenCard extends StatelessWidget {
     ];
     final shown = _quickSwitchSlice(on);
 
-    return Material(
-      color: scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 15, 16, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(
-                  'NovelAI Token',
-                  style: context.texts.labelMedium!.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Spacer(),
-                _StatusChip(
-                  saved: on.isNotEmpty,
-                  onLabel: context.l10n.accountsCount(on.length),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (on.isEmpty)
-              Text(
-                keys.isEmpty
-                    ? context.l10n.tokenNeededHint
-                    : context.l10n.tokensNoneJoined(keys.length),
-                style: context.texts.labelSmall!.copyWith(
-                  color: keys.isEmpty ? scheme.outline : scheme.error,
-                ),
-              )
-            else
-              // 圆钮在这儿也能换主账号 —— 不必为了换个号专门进二级页。
-              // 分组套在整片外面,每块只报自己的 id(同令牌管理页)。
-              RadioGroup<String>(
-                groupValue: naiPrimaryKey(keys)?.id,
-                onChanged: (id) {
-                  if (id != null) onPrimary(id);
-                },
-                child: Column(
-                  children: [
-                    // 一行两块:一块只写名字(或尾号)+ 档位,认得出是谁就够了。
-                    // 更细的读数在二级页,这里挤三块就只剩省略号了。
-                    for (var i = 0; i < shown.length; i += 2)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _KeyChipTile(
-                                k: shown[i],
-                                onTap: () => onPrimary(shown[i].id),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: i + 1 < shown.length
-                                  ? _KeyChipTile(
-                                      k: shown[i + 1],
-                                      onTap: () => onPrimary(shown[i + 1].id),
-                                    )
-                                  // 奇数个时留空占位,免得最后那块拉成整行宽
-                                  : const SizedBox.shrink(),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            Row(
-              children: [
-                // 左下角是这几个号**加起来**的家底:单个号的读数在二级页,
-                // 这里要回答的是「直连这条路现在总共还剩多少」。
-                Expanded(child: _TotalsLine(keys: on)),
-                const SizedBox(width: 10),
-                OutlinedButton.icon(
-                  onPressed: onManage,
-                  icon: const Icon(Icons.tune, size: 17),
-                  label: Text(context.l10n.manageTokens),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 40),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
+    return Lifted(
+      radius: BorderRadius.circular(AppRadius.lg),
+      child: Material(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'NovelAI Token',
+                    style: context.texts.labelMedium!.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
+                  const Spacer(),
+                  _StatusChip(
+                    saved: on.isNotEmpty,
+                    onLabel: context.l10n.accountsCount(on.length),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (on.isEmpty)
+                Text(
+                  keys.isEmpty
+                      ? context.l10n.tokenNeededHint
+                      : context.l10n.tokensNoneJoined(keys.length),
+                  style: context.texts.labelSmall!.copyWith(
+                    color: keys.isEmpty ? scheme.outline : scheme.error,
+                  ),
+                )
+              else
+                // 圆钮在这儿也能换主账号 —— 不必为了换个号专门进二级页。
+                // 分组套在整片外面,每块只报自己的 id(同令牌管理页)。
+                RadioGroup<String>(
+                  groupValue: naiPrimaryKey(keys)?.id,
+                  onChanged: (id) {
+                    if (id != null) onPrimary(id);
+                  },
+                  child: Column(
+                    children: [
+                      // 一行两块:一块只写名字(或尾号)+ 档位,认得出是谁就够了。
+                      // 更细的读数在二级页,这里挤三块就只剩省略号了。
+                      for (var i = 0; i < shown.length; i += 2)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: _KeyChipTile(
+                                  k: shown[i],
+                                  onTap: () => onPrimary(shown[i].id),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: i + 1 < shown.length
+                                    ? _KeyChipTile(
+                                        k: shown[i + 1],
+                                        onTap: () => onPrimary(shown[i + 1].id),
+                                      )
+                                    // 奇数个时留空占位,免得最后那块拉成整行宽
+                                    : const SizedBox.shrink(),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
-          ],
+              Row(
+                children: [
+                  // 左下角是这几个号**加起来**的家底:单个号的读数在二级页,
+                  // 这里要回答的是「直连这条路现在总共还剩多少」。
+                  Expanded(child: _TotalsLine(keys: on)),
+                  const SizedBox(width: 10),
+                  OutlinedButton.icon(
+                    onPressed: onManage,
+                    icon: const Icon(Icons.tune, size: 17),
+                    label: Text(context.l10n.manageTokens),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -394,10 +397,9 @@ class _TotalsLine extends ConsumerWidget {
       ].join(' · '),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: small.copyWith(
-        color: scheme.onSurfaceVariant,
-        fontWeight: FontWeight.w600,
-      ),
+      style: small
+          .copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600)
+          .tabularNums,
     );
   }
 }
@@ -416,7 +418,7 @@ class _KeyChipTile extends ConsumerWidget {
     final named = k.label.trim().isNotEmpty;
     final tier = ref.watch(naiKeyStatusProvider(naiTargetOf(k))).value;
     return AnimatedContainer(
-      duration: Motion.fast,
+      duration: Motion.of(context, Motion.fast),
       curve: Motion.standard,
       decoration: BoxDecoration(
         color: k.primary
@@ -553,58 +555,61 @@ class _RouteCard extends StatelessWidget {
     final scheme = context.scheme;
     // 选中的那条路没配凭据 → 现在根本生成不了,必须说破
     final missing = mode == AuthMode.token ? !tokenReady : !botReady;
-    return Material(
-      color: scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.l10n.genMethod,
-              style: context.texts.labelMedium!.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
+    return Lifted(
+      radius: BorderRadius.circular(AppRadius.lg),
+      child: Material(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.l10n.genMethod,
+                style: context.texts.labelMedium!.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<AuthMode>(
-                segments: [
-                  ButtonSegment(
-                    value: AuthMode.token,
-                    label: Text(context.l10n.desktopDirectToken),
-                    icon: Icon(Icons.vpn_key, size: 16),
-                  ),
-                  ButtonSegment(
-                    value: AuthMode.bot,
-                    label: Text(context.l10n.useBotAccount),
-                    icon: Icon(Icons.smart_toy_outlined, size: 16),
-                  ),
-                ],
-                selected: {mode},
-                onSelectionChanged: (s) => onSelect(s.first),
-                showSelectedIcon: false,
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<AuthMode>(
+                  segments: [
+                    ButtonSegment(
+                      value: AuthMode.token,
+                      label: Text(context.l10n.desktopDirectToken),
+                      icon: Icon(Icons.vpn_key, size: 16),
+                    ),
+                    ButtonSegment(
+                      value: AuthMode.bot,
+                      label: Text(context.l10n.useBotAccount),
+                      icon: Icon(Icons.smart_toy_outlined, size: 16),
+                    ),
+                  ],
+                  selected: {mode},
+                  onSelectionChanged: (s) => onSelect(s.first),
+                  showSelectedIcon: false,
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            // 缺凭据的警告直接顶替常驻说明的位置(同一行槽,高度不变)
-            Text(
-              missing
-                  ? (mode == AuthMode.token
-                        ? context.l10n.tokenMissing
-                        : context.l10n.noBotHint)
-                  : (mode == AuthMode.token
-                        ? context.l10n.useOwnAccount
-                        : context.l10n.useBotGeneration),
-              style: context.texts.labelSmall!.copyWith(
-                color: missing ? scheme.error : scheme.outline,
+              const SizedBox(height: 10),
+              // 缺凭据的警告直接顶替常驻说明的位置(同一行槽,高度不变)
+              Text(
+                missing
+                    ? (mode == AuthMode.token
+                          ? context.l10n.tokenMissing
+                          : context.l10n.noBotHint)
+                    : (mode == AuthMode.token
+                          ? context.l10n.useOwnAccount
+                          : context.l10n.useBotGeneration),
+                style: context.texts.labelSmall!.copyWith(
+                  color: missing ? scheme.error : scheme.outline,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -623,46 +628,49 @@ class _CompletionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.scheme;
-    return Material(
-      color: scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.l10n.desktopTagCompletion,
-              style: context.texts.labelMedium!.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
+    return Lifted(
+      radius: BorderRadius.circular(AppRadius.lg),
+      child: Material(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.l10n.desktopTagCompletion,
+                style: context.texts.labelMedium!.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<CompletionSource>(
-                segments: [
-                  // 不再按 Bot 授权置灰:补全那几个接口都是公开的,
-                  // 无会话只是少了画师串/OC 两组(私有数据,fail-soft 返空)。
-                  ButtonSegment(
-                    value: CompletionSource.enhanced,
-                    label: Text(context.l10n.desktopEnhancedCompletion),
-                    icon: Icon(Icons.auto_awesome, size: 16),
-                  ),
-                  ButtonSegment(
-                    value: CompletionSource.danbooru,
-                    label: Text(context.l10n.desktopOfflineTagLibrary),
-                    icon: Icon(Icons.storage, size: 16),
-                  ),
-                ],
-                selected: {source},
-                onSelectionChanged: (s) => onSelect(s.first),
-                showSelectedIcon: false,
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<CompletionSource>(
+                  segments: [
+                    // 不再按 Bot 授权置灰:补全那几个接口都是公开的,
+                    // 无会话只是少了画师串/OC 两组(私有数据,fail-soft 返空)。
+                    ButtonSegment(
+                      value: CompletionSource.enhanced,
+                      label: Text(context.l10n.desktopEnhancedCompletion),
+                      icon: Icon(Icons.auto_awesome, size: 16),
+                    ),
+                    ButtonSegment(
+                      value: CompletionSource.danbooru,
+                      label: Text(context.l10n.desktopOfflineTagLibrary),
+                      icon: Icon(Icons.storage, size: 16),
+                    ),
+                  ],
+                  selected: {source},
+                  onSelectionChanged: (s) => onSelect(s.first),
+                  showSelectedIcon: false,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -695,83 +703,86 @@ class _BotCard extends StatelessWidget {
     final scheme = context.scheme;
     final s = session;
     final authorized = s != null;
-    return Material(
-      color: scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(
-                  context.l10n.botAuth,
-                  style: context.texts.labelMedium!.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Spacer(),
-                _StatusChip(
-                  saved: authorized && !s.expired,
-                  onLabel: context.l10n.desktopAuthorized,
-                  offLabel: s?.expired == true
-                      ? context.l10n.diagnosticExpired
-                      : context.l10n.botUnauthorizedUi,
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            if (authorized) ...[
-              _row(context, context.l10n.desktopAccount, s.botUserId ?? '—'),
-              const SizedBox(height: 8),
-              _row(
-                context,
-                context.l10n.expiresOnUi,
-                _fmtExpiry(s.expiresAtMs),
-              ),
-              const SizedBox(height: 8),
-              _row(
-                context,
-                context.l10n.backendUi,
-                backendUrl.isEmpty ? '—' : backendUrl,
-                isMono: true,
-              ),
-              const SizedBox(height: 16),
+    return Lifted(
+      radius: BorderRadius.circular(AppRadius.lg),
+      child: Material(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Row(
                 children: [
-                  OutlinedButton.icon(
-                    onPressed: onAuthorize,
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: Text(context.l10n.desktopReauthorize),
+                  Text(
+                    context.l10n.botAuth,
+                    style: context.texts.labelMedium!.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const Spacer(),
-                  TextButton.icon(
-                    onPressed: onRevoke,
-                    icon: Icon(Icons.link_off, size: 18, color: scheme.error),
-                    label: Text(
-                      context.l10n.desktopDisconnect,
-                      style: TextStyle(color: scheme.error),
-                    ),
+                  _StatusChip(
+                    saved: authorized && !s.expired,
+                    onLabel: context.l10n.desktopAuthorized,
+                    offLabel: s?.expired == true
+                        ? context.l10n.diagnosticExpired
+                        : context.l10n.botUnauthorizedUi,
                   ),
                 ],
               ),
-            ] else ...[
-              FilledButton.icon(
-                onPressed: onAuthorize,
-                icon: const Icon(Icons.smart_toy_outlined, size: 18),
-                label: Text(context.l10n.desktopAuthorize),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(46),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(23),
+              const SizedBox(height: 14),
+              if (authorized) ...[
+                _row(context, context.l10n.desktopAccount, s.botUserId ?? '—'),
+                const SizedBox(height: 8),
+                _row(
+                  context,
+                  context.l10n.expiresOnUi,
+                  _fmtExpiry(s.expiresAtMs),
+                ),
+                const SizedBox(height: 8),
+                _row(
+                  context,
+                  context.l10n.backendUi,
+                  backendUrl.isEmpty ? '—' : backendUrl,
+                  isMono: true,
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: onAuthorize,
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: Text(context.l10n.desktopReauthorize),
+                    ),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: onRevoke,
+                      icon: Icon(Icons.link_off, size: 18, color: scheme.error),
+                      label: Text(
+                        context.l10n.desktopDisconnect,
+                        style: TextStyle(color: scheme.error),
+                      ),
+                    ),
+                  ],
+                ),
+              ] else ...[
+                FilledButton.icon(
+                  onPressed: onAuthorize,
+                  icon: const Icon(Icons.smart_toy_outlined, size: 18),
+                  label: Text(context.l10n.desktopAuthorize),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(46),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(23),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -801,9 +812,9 @@ class _BotCard extends StatelessWidget {
             value,
             style: isMono
                 ? mono(context, size: 13)
-                : context.texts.bodyMedium!.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                : context.texts.bodyMedium!
+                      .copyWith(fontWeight: FontWeight.w600)
+                      .tabularNums,
           ),
         ),
       ],
@@ -881,71 +892,77 @@ class _MacOsKeychainCardState extends ConsumerState<_MacOsKeychainCard> {
                 size: 17,
               );
 
-        return Material(
-          color: needsAuth
-              ? scheme.errorContainer.withValues(alpha: .32)
-              : scheme.surfaceContainerLow,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: needsAuth
-                ? BorderSide(color: scheme.error.withValues(alpha: .45))
-                : BorderSide.none,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 15, 16, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      needsAuth ? Icons.lock_outline : Icons.vpn_key_outlined,
-                      size: 17,
-                      color: needsAuth ? scheme.error : scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'macOS 钥匙串权限',
-                      style: context.texts.labelMedium!.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w700,
+        return Lifted(
+          radius: BorderRadius.circular(AppRadius.lg),
+          enabled: !needsAuth,
+          child: Material(
+            color: needsAuth
+                ? scheme.errorContainer.withValues(alpha: .32)
+                : scheme.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              side: needsAuth
+                  ? BorderSide(color: scheme.error.withValues(alpha: .45))
+                  : BorderSide.none,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        needsAuth ? Icons.lock_outline : Icons.vpn_key_outlined,
+                        size: 17,
+                        color: needsAuth
+                            ? scheme.error
+                            : scheme.onSurfaceVariant,
                       ),
-                    ),
-                    const Spacer(),
-                    _StatusChip(
-                      saved: !needsAuth,
-                      onLabel: status.entryCount > 0
-                          ? '已授权 · ${status.entryCount} 项'
-                          : '已授权',
-                      offLabel: '需要授权',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  subtitle,
-                  style: context.texts.bodySmall!.copyWith(
-                    color: needsAuth ? scheme.onSurface : scheme.outline,
-                    height: 1.45,
+                      const SizedBox(width: 8),
+                      Text(
+                        'macOS 钥匙串权限',
+                        style: context.texts.labelMedium!.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const Spacer(),
+                      _StatusChip(
+                        saved: !needsAuth,
+                        onLabel: status.entryCount > 0
+                            ? '已授权 · ${status.entryCount} 项'
+                            : '已授权',
+                        offLabel: '需要授权',
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 12),
-                if (needsAuth)
-                  FilledButton.icon(
-                    key: const ValueKey('macos-keychain-authorize'),
-                    onPressed: _requesting ? null : _authorize,
-                    icon: buttonIcon,
-                    label: Text(buttonLabel),
-                  )
-                else
-                  OutlinedButton.icon(
-                    key: const ValueKey('macos-keychain-authorize'),
-                    onPressed: _requesting ? null : _authorize,
-                    icon: buttonIcon,
-                    label: Text(buttonLabel),
+                  const SizedBox(height: 10),
+                  Text(
+                    subtitle,
+                    style: context.texts.bodySmall!.copyWith(
+                      color: needsAuth ? scheme.onSurface : scheme.outline,
+                      height: 1.45,
+                    ),
                   ),
-              ],
+                  const SizedBox(height: 12),
+                  if (needsAuth)
+                    FilledButton.icon(
+                      key: const ValueKey('macos-keychain-authorize'),
+                      onPressed: _requesting ? null : _authorize,
+                      icon: buttonIcon,
+                      label: Text(buttonLabel),
+                    )
+                  else
+                    OutlinedButton.icon(
+                      key: const ValueKey('macos-keychain-authorize'),
+                      onPressed: _requesting ? null : _authorize,
+                      icon: buttonIcon,
+                      label: Text(buttonLabel),
+                    ),
+                ],
+              ),
             ),
           ),
         );

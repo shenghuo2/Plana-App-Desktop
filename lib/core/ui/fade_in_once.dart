@@ -54,7 +54,7 @@ class _FadeInOnceState extends State<FadeInOnce> {
     // 同步命中时首帧就带着帧号,opacity 从 1 起步,不会有动画
     return AnimatedOpacity(
       opacity: _shown && !widget.hold ? 1 : 0,
-      duration: Motion.medium,
+      duration: Motion.of(context, Motion.medium),
       curve: Curves.easeOut,
       child: child,
     );

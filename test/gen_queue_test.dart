@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:plana_app/core/store/app_stores.dart';
+import 'package:plana_app/features/generate/gen_jobs.dart';
 import 'package:plana_app/features/generate/gen_queue.dart';
 import 'package:plana_app/features/generate/generate_state.dart';
 
@@ -56,5 +59,29 @@ void main() {
     );
     n.clear();
     expect(c.read(genQueueProvider).items, isEmpty);
+  });
+
+  test('GenJob.copyWith(clearPaste: true) 清除粘贴底图与区域信息', () {
+    final job = GenJob(
+      id: 'j1',
+      kind: GenJobKind.inpaint,
+      stage: GenJobStage.running,
+      width: 512,
+      height: 512,
+      seq: 1,
+      pasteUnder: Uint8List.fromList([1, 2, 3]),
+      pasteAt: (x: 0, y: 0, w: 10, h: 10),
+      pasteSize: (w: 100, h: 100),
+    );
+
+    final kept = job.copyWith(step: 5);
+    expect(kept.pasteUnder, isNotNull);
+    expect(kept.pasteAt, isNotNull);
+    expect(kept.pasteSize, isNotNull);
+
+    final cleared = job.copyWith(clearPaste: true);
+    expect(cleared.pasteUnder, isNull);
+    expect(cleared.pasteAt, isNull);
+    expect(cleared.pasteSize, isNull);
   });
 }

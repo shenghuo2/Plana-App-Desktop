@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/store/app_stores.dart';
 import '../../l10n/l10n.dart';
+import '../../core/ui/horizontal_scroll_strip.dart'
+    show scrollHorizontallyWithWheel;
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/image_drop.dart';
 import '../assistant/assistant_page.dart';
@@ -18,6 +20,7 @@ import '../generate/generate_page.dart';
 import '../generate/generate_state.dart';
 import '../generate/generation_controller.dart';
 import '../generate/models.dart';
+import '../generate/nai_request.dart' show canRequestTransparentBackground;
 import '../generate/widgets/bottom_action_bar.dart';
 import '../generate/widgets/common.dart';
 import '../generate/widgets/top_bar.dart';
@@ -37,22 +40,33 @@ part 'desktop_prompt.dart';
 part 'desktop_parameters.dart';
 
 class DesktopWorkspace extends ConsumerStatefulWidget {
-  const DesktopWorkspace({super.key, this.incidentNotice});
+  const DesktopWorkspace({
+    super.key,
+    this.incidentNotice,
+    this.workshop,
+    this.onOpenWorkshop,
+  });
   final Widget? incidentNotice;
+  final Widget? workshop;
+  final VoidCallback? onOpenWorkshop;
   @override
-  ConsumerState<DesktopWorkspace> createState() => _DesktopWorkspaceState();
+  ConsumerState<DesktopWorkspace> createState() => DesktopWorkspaceState();
 }
 
-class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace>
+class DesktopWorkspaceState extends ConsumerState<DesktopWorkspace>
     with AutomaticKeepAliveClientMixin {
   int tool = 0;
   bool compactTool = false;
   bool _codexBuilt = false;
   final toolKey = GlobalKey();
+  final _tabScroll = ScrollController(debugLabel: 'Desktop tool tabs');
+  // The compact layout has one extra tab at index -1 for the canvas.
+  final _tabKeys = List.generate(5, (_) => GlobalKey());
 
   /// 助手页那块粘贴接收区。右栏的标签栏在助手页外面,靠它把那一行的粘贴
   /// 也指回助手(见 [ImagePasteProxy])。
   final assistantDropKey = GlobalKey();
+  final _assistantKey = GlobalKey<AssistantPageState>();
   final shortcutFocus = FocusNode(debugLabel: 'Desktop workspace');
   final _canvasTabs = GlobalKey<DesktopCanvasTabsState>();
   static const _leftWidthKey = 'desktop_left_pane_width';
@@ -142,12 +156,22 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace>
   bool get wantKeepAlive => true;
   @override
   void dispose() {
+    _tabScroll.dispose();
     shortcutFocus.dispose();
     super.dispose();
   }
 
+  void showAssistant() => _tool(0);
+
+  Future<void> stageWorkshopBrief(String text) async {
+    showAssistant();
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) _assistantKey.currentState?.insertDraft(text);
+  }
+
   void _tool(int value) {
     shortcutFocus.requestFocus();
+    if (value == 3) widget.onOpenWorkshop?.call();
     setState(() {
       tool = value;
       compactTool = true;
@@ -159,6 +183,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace>
           .read(prefsStoreProvider)
           .write(key: _rightCollapsedKey, value: 'false'),
     );
+    _revealTab(value);
     if (value == 0 && ref.read(shellIndexProvider) == kTabCreate) {
       unawaited(showAssistantIntro(context));
     }
@@ -170,122 +195,127 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace>
     }
   }
 
-  Widget _tabs({bool compact = false}) => SizedBox(
-    height: 40,
-    width: double.infinity,
-    child: ScrollConfiguration(
-      behavior: ScrollConfiguration.of(context).copyWith(
-        dragDevices: {
-          ...ScrollConfiguration.of(context).dragDevices,
-          PointerDeviceKind.mouse,
-        },
-        scrollbars: false,
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(10, 0, 6, 0),
-        child: Row(
-          children: [
-            if (compact) ...[
-              _tab(
-                context.l10n.desktopImagesAndHistory,
-                Icons.image_outlined,
-                !compactTool,
-                () {
-                  shortcutFocus.requestFocus();
-                  setState(() => compactTool = false);
-                },
-                'desktop-canvas-tab',
-              ),
-              const SizedBox(width: 2),
-            ],
-            _tab(
-              context.l10n.aiAssistant,
-              Icons.auto_awesome_outlined,
-              (!compact || compactTool) && tool == 0,
-              () => _tool(0),
-              'desktop-ai-tab',
-            ),
-            const SizedBox(width: 2),
-            _tab(
-              context.l10n.tabInspiration,
-              Icons.lightbulb_outline,
-              (!compact || compactTool) && tool == 1,
-              () => _tool(1),
-              'desktop-inspiration-tab',
-            ),
-            const SizedBox(width: 2),
-            _tab(
-              context.l10n.sectionCodex,
-              Icons.menu_book_outlined,
-              (!compact || compactTool) && tool == 2,
-              () => _tool(2),
-              'desktop-codex-tab',
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
+  // A shortcut or a workshop send can select a tab outside the viewport.
+  void _revealTab(int index) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_tabScroll.hasClients) return;
+      final target = _tabKeys[index + 1].currentContext?.findRenderObject();
+      if (target == null || !target.attached) return;
+      final position = _tabScroll.position;
+      position.ensureVisible(
+        target,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+      position.ensureVisible(
+        target,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
+    });
+  }
 
-  Widget _tab(
-    String text,
-    IconData icon,
-    bool selected,
-    VoidCallback action,
-    String id,
-  ) => InkWell(
-    key: ValueKey(id),
-    borderRadius: BorderRadius.circular(6),
-    onTap: action,
-    child: Stack(
-      alignment: Alignment.center,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: SizedBox(
-            height: 40,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 15,
-                  color: selected
-                      ? context.scheme.primary
-                      : context.scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  text,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected
-                        ? context.scheme.onSurface
-                        : context.scheme.onSurfaceVariant,
+  Widget _tabs({bool compact = false}) {
+    final l10n = context.l10n;
+    final tabs = [
+      if (compact)
+        (
+          -1,
+          l10n.desktopImagesAndHistory,
+          Icons.image_outlined,
+          'desktop-canvas-tab',
+        ),
+      (0, l10n.aiAssistant, Icons.auto_awesome_outlined, 'desktop-ai-tab'),
+      (
+        1,
+        l10n.tabInspiration,
+        Icons.lightbulb_outline,
+        'desktop-inspiration-tab',
+      ),
+      (2, l10n.sectionCodex, Icons.menu_book_outlined, 'desktop-codex-tab'),
+      if (widget.onOpenWorkshop != null)
+        (3, l10n.desktopWorkshop, Icons.style_outlined, 'desktop-workshop-tab'),
+    ];
+    final selected = compact && !compactTool ? -1 : tool;
+    return SizedBox(
+      height: 46,
+      width: double.infinity,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Listener(
+          onPointerSignal: (event) =>
+              scrollHorizontallyWithWheel(event, _tabScroll),
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(
+              dragDevices: {
+                ...ScrollConfiguration.of(context).dragDevices,
+                PointerDeviceKind.mouse,
+              },
+              scrollbars: false,
+            ),
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: (_) {
+                _revealTab(selected);
+                return false;
+              },
+              child: Scrollbar(
+                key: const ValueKey('desktop-tool-scrollbar'),
+                controller: _tabScroll,
+                thumbVisibility: true,
+                interactive: true,
+                thickness: 3,
+                radius: const Radius.circular(2),
+                scrollbarOrientation: ScrollbarOrientation.bottom,
+                child: SingleChildScrollView(
+                  controller: _tabScroll,
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Row(
+                    spacing: 5,
+                    children: [
+                      for (final (index, text, icon, id) in tabs)
+                        Semantics(
+                          key: _tabKeys[index + 1],
+                          selected: selected == index,
+                          child: TextButton.icon(
+                            key: ValueKey(id),
+                            onPressed: index == -1
+                                ? () {
+                                    shortcutFocus.requestFocus();
+                                    setState(() => compactTool = false);
+                                    _revealTab(index);
+                                  }
+                                : () => _tool(index),
+                            style: TextButton.styleFrom(
+                              backgroundColor: selected == index
+                                  ? context.scheme.primaryContainer
+                                  : null,
+                              foregroundColor: selected == index
+                                  ? context.scheme.primary
+                                  : context.scheme.onSurfaceVariant,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            icon: Icon(icon, size: 16),
+                            label: Text(
+                              text,
+                              style: const TextStyle(fontSize: 12),
+                              maxLines: 1,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
-        Positioned(
-          left: 10,
-          right: 10,
-          bottom: 0,
-          child: AnimatedContainer(
-            duration: Motion.fast,
-            height: 2,
-            decoration: BoxDecoration(
-              color: selected ? context.scheme.primary : Colors.transparent,
-              borderRadius: BorderRadius.circular(1),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 
   Widget _tools() => LayoutBuilder(
     builder: (_, box) => MediaQuery(
@@ -296,7 +326,11 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace>
         key: toolKey,
         index: tool,
         children: [
-          AssistantPage(embedded: true, imageDropKey: assistantDropKey),
+          AssistantPage(
+            key: _assistantKey,
+            embedded: true,
+            imageDropKey: assistantDropKey,
+          ),
           const InspirationPage(embedded: true),
           if (_codexBuilt)
             const CodexView(
@@ -306,6 +340,10 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace>
             )
           else
             const SizedBox.shrink(),
+          TickerMode(
+            enabled: tool == 3 && !_rightCollapsed,
+            child: widget.workshop ?? const SizedBox.shrink(),
+          ),
         ],
       ),
     ),
@@ -334,7 +372,7 @@ class _DesktopWorkspaceState extends ConsumerState<DesktopWorkspace>
     final collapsed = left ? _leftCollapsed : _rightCollapsed;
     return SizedBox(
       width: _collapsedWidth,
-      height: 40,
+      height: 44,
       child: IconButton(
         key: ValueKey(
           'desktop-${left ? 'left' : 'right'}-${collapsed ? 'expand' : 'collapse'}',

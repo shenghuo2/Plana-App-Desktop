@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import '../theme/app_skin.dart';
+import '../theme/app_theme.dart';
 
 /// A desktop dialog with a fixed header and footer around the scrollable body.
 class DesktopPanelDialog extends StatelessWidget {
@@ -37,15 +39,16 @@ class DesktopPanelDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context), colors = theme.colorScheme;
     final accent = danger ? colors.error : colors.primary;
+    final baseFill = context.overlayFill;
     final paper = Color.alphaBlend(
       colors.primary.withValues(alpha: .018),
-      colors.surfaceContainerLowest,
+      baseFill,
     );
     final soft = Color.alphaBlend(
-      colors.primary.withValues(alpha: .052),
-      colors.surfaceContainerLowest,
+      colors.primary.withValues(alpha: .048),
+      baseFill,
     );
-    final line = colors.outlineVariant.withValues(alpha: .52);
+    final line = context.overlayBorder;
     final header = Padding(
       padding: const EdgeInsets.fromLTRB(22, 18, 14, 14),
       child: Row(
@@ -69,7 +72,7 @@ class DesktopPanelDialog extends StatelessWidget {
               decoration: BoxDecoration(
                 color: accent.withValues(alpha: .07),
                 border: Border.all(color: accent.withValues(alpha: .23)),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.input),
               ),
               child: Icon(icon, size: 21, color: accent),
             ),
@@ -89,7 +92,8 @@ class DesktopPanelDialog extends StatelessWidget {
                         title,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontSize: 17,
-                          height: 1.3,
+                          height: 1.25,
+                          letterSpacing: -0.34,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -101,7 +105,7 @@ class DesktopPanelDialog extends StatelessWidget {
                           border: Border.all(
                             color: accent.withValues(alpha: .24),
                           ),
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(AppRadius.xl),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -110,10 +114,12 @@ class DesktopPanelDialog extends StatelessWidget {
                           ),
                           child: Text(
                             badge!,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: accent,
-                              fontWeight: FontWeight.w700,
-                            ),
+                            style: theme.textTheme.labelSmall
+                                ?.copyWith(
+                                  color: accent,
+                                  fontWeight: FontWeight.w700,
+                                )
+                                .tabularNums,
                           ),
                         ),
                       ),
@@ -184,11 +190,12 @@ class DesktopPanelDialog extends StatelessWidget {
       constraints: BoxConstraints(maxWidth: width),
       alignment: Alignment.center,
       clipBehavior: Clip.antiAlias,
-      elevation: 14,
+      elevation: AppElevation.overlayElevation(context, light: 6, dark: 1),
+      shadowColor: AppElevation.shadowColor(context),
       backgroundColor: paper,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(AppRadius.dialog),
         side: BorderSide(color: line),
       ),
       child: SizedBox(

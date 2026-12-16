@@ -16,10 +16,40 @@ import '../../../l10n/l10n.dart';
 import '../widgets/settings_ui.dart';
 import 'manual_library.dart';
 
+sealed class _ManualSession {
+  const _ManualSession();
+}
+
+final class _ManualClosed extends _ManualSession {
+  const _ManualClosed();
+}
+
+final class _ManualOpening extends _ManualSession {
+  const _ManualOpening(this.epoch);
+
+  final int epoch;
+}
+
+final class _ManualOpen extends _ManualSession {
+  const _ManualOpen(this.library, {this.pendingSave});
+
+  final ManualLibrary library;
+  final Future<void>? pendingSave;
+}
+
+final class _ManualClosing extends _ManualSession {
+  const _ManualClosing();
+}
+
 class UserManualEntry extends StatefulWidget {
-  const UserManualEntry({super.key, this.asButton = false});
+  const UserManualEntry({
+    super.key,
+    this.asButton = false,
+    this.changelog = false,
+  });
 
   final bool asButton;
+  final bool changelog;
 
   @override
   State<UserManualEntry> createState() => _UserManualEntryState();
@@ -27,45 +57,80 @@ class UserManualEntry extends StatefulWidget {
 
 class _UserManualEntryState extends State<UserManualEntry> {
   static const _host = MethodChannel('plana/user_manual');
-  ManualLibrary? _library;
-  bool _active = false;
-  bool _saving = false;
+  _ManualSession _session = const _ManualClosed();
+  int _sessionEpoch = 0;
 
   Future<void> _open() async {
-    if (_active || !mounted) return;
-    _active = true;
+    if (_session is! _ManualClosed || !mounted) return;
+    final epoch = ++_sessionEpoch;
+    _session = _ManualOpening(epoch);
     _host.setMethodCallHandler(_handle);
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final extendedAccess = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(extendedAccessProvider);
+    ManualLibrary? preparedLibrary;
     try {
       final support = await getApplicationSupportDirectory();
       final cache = await getApplicationCacheDirectory();
       final library = ManualLibrary(
         Directory(p.join(support.path, 'user-manual')),
       );
+      preparedLibrary = library;
       await library.prepare();
-      if (!mounted) return;
-      _library = library;
+      if (!mounted ||
+          _session is! _ManualOpening ||
+          (_session as _ManualOpening).epoch != epoch) {
+        await library.close();
+        return;
+      }
+      _session = _ManualOpen(library);
       await _host.invokeMethod<void>('open', [
         p.join(cache.path, 'manual-webview'),
         library.media.path,
         dark,
-        ProviderScope.containerOf(
-          context,
-          listen: false,
-        ).read(extendedAccessProvider),
+        extendedAccess,
       ]);
     } catch (e) {
-      if (mounted && _active) await _failed(e.toString());
+      if (_session is _ManualOpening &&
+          (_session as _ManualOpening).epoch == epoch) {
+        try {
+          await preparedLibrary?.close();
+        } on Exception {
+          // Ignore partial library teardown errors during open failure.
+        }
+      }
+      if (mounted &&
+          _session is! _ManualClosed &&
+          _session is! _ManualClosing) {
+        await _failed(e.toString());
+      } else {
+        await _close();
+      }
     }
   }
 
   Future<void> _close() async {
-    if (!_active) return;
-    _active = false;
+    final prev = _session;
+    if (prev is _ManualClosed || prev is _ManualClosing) return;
+    _sessionEpoch++;
+    _session = const _ManualClosing();
     _host.setMethodCallHandler(null);
-    final library = _library;
-    _library = null;
+    ManualLibrary? library;
+    Future<void>? pendingSave;
+    if (prev is _ManualOpen) {
+      library = prev.library;
+      pendingSave = prev.pendingSave;
+    }
     try {
+      if (pendingSave != null) {
+        try {
+          await pendingSave;
+        } on Exception {
+          // Allow teardown to finish even if the in-flight save rejected.
+        }
+      }
       await _host.invokeMethod<void>('close');
     } on PlatformException {
       // Ignore host channel teardown failures when the window/plugin is already gone.
@@ -76,6 +141,9 @@ class _UserManualEntryState extends State<UserManualEntry> {
         await library?.close();
       } on Exception {
         // Ignore cleanup failures during widget disposal.
+      }
+      if (_session is _ManualClosing) {
+        _session = const _ManualClosed();
       }
     }
   }
@@ -102,7 +170,11 @@ class _UserManualEntryState extends State<UserManualEntry> {
 
   Future<Object?> _handle(MethodCall call) async {
     if (call.method == 'failed') {
-      if (mounted && _active) unawaited(_failed(call.arguments.toString()));
+      if (mounted &&
+          _session is! _ManualClosed &&
+          _session is! _ManualClosing) {
+        unawaited(_failed(call.arguments.toString()));
+      }
       return null;
     }
     if (call.method != 'request') throw MissingPluginException();
@@ -116,22 +188,33 @@ class _UserManualEntryState extends State<UserManualEntry> {
         throw const FormatException('无法识别手册请求。');
       }
       id = decoded['id'];
-      final library = _library;
-      if (library == null) throw const FormatException('手册已关闭。');
+      final current = _session;
+      if (current is! _ManualOpen) throw const FormatException('手册已关闭。');
+      final library = current.library;
       switch (decoded['method']) {
         case 'load':
           value = {
             ...await library.load(),
             'version': kAppVersion,
+            if (widget.changelog) 'initialPage': 'release-notes',
             'returnToGuide': widget.asButton,
           };
         case 'save':
-          if (_saving) throw const FormatException('正在保存上一份修改。');
-          _saving = true;
+          if (current.pendingSave != null) {
+            throw const FormatException('正在保存上一份修改。');
+          }
+          final page = decoded['page'] as Map<String, dynamic>;
+          final saveFuture = library.save(page);
+          _session = _ManualOpen(library, pendingSave: saveFuture);
           try {
-            value = await library.save(decoded['page'] as Map<String, dynamic>);
+            value = await saveFuture;
           } finally {
-            _saving = false;
+            if (_session
+                case _ManualOpen(library: final activeLib, :final pendingSave)
+                when identical(activeLib, library) &&
+                    identical(pendingSave, saveFuture)) {
+              _session = _ManualOpen(library);
+            }
           }
         case 'media':
           final result = await FilePicker.platform.pickFiles(
@@ -140,7 +223,9 @@ class _UserManualEntryState extends State<UserManualEntry> {
             allowedExtensions: [...manualImageTypes, ...manualVideoTypes],
           );
           final path = result?.files.firstOrNull?.path;
-          if (mounted && path != null) value = await library.stage(File(path));
+          if (mounted && path != null && _session is _ManualOpen) {
+            value = await library.stage(File(path));
+          }
         case 'discard':
           await library.discardStaged();
         case 'folder':
@@ -176,8 +261,13 @@ class _UserManualEntryState extends State<UserManualEntry> {
           label: Text(context.l10n.guideBrowseManual),
         )
       : SettingsRow(
-          icon: Icons.auto_stories_outlined,
-          title: context.l10n.userManual,
+          icon: widget.changelog
+              ? Icons.history_outlined
+              : Icons.auto_stories_outlined,
+          title: widget.changelog
+              ? context.l10n.windowsChangelog
+              : context.l10n.userManual,
+          value: widget.changelog ? kAppVersion : null,
           onTap: _open,
         );
 }
